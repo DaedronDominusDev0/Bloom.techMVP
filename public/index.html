@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clima Safra — Monitoramento Agroclimático e Gestão Territorial</title>
+  
+  <!-- Fontes Google Inter e Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Leaflet CSS (Mapas) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- Estilos Customizados -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <div class="brand-icon">🌱</div>
+        <div>
+          <span class="brand-title">Clima<span class="highlight">Safra</span></span>
+          <span class="brand-sub">Inteligência Agroclimática</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <div class="api-status-badge" id="apiStatusBadge">
+          <span class="status-dot online"></span>
+          <span id="apiStatusText">API Online</span>
+        </div>
+
+        <div class="user-session hidden" id="userSession">
+          <div class="user-info">
+            <span class="user-name" id="navUserName">Produtor Rural</span>
+            <span class="user-badge" id="navUserBadge">PRODUTOR</span>
+          </div>
+          <button class="btn btn-outline-danger btn-sm" id="btnLogout" title="Encerrar sessão">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-content">
+
+    <!-- Toast Notifications Container -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- SEÇÃO 1: AUTENTICAÇÃO (Cadastro / Login do Produtor) -->
+    <section id="authSection" class="section-card auth-container">
+      <div class="auth-header">
+        <div class="auth-icon-circle">
+          <i class="fa-solid fa-seedling"></i>
+        </div>
+        <h2>Acesse a Plataforma Clima Safra</h2>
+        <p class="text-muted">Cadastre-se para gerenciar suas propriedades rurais e monitorar o clima da sua safra com precisão.</p>
+      </div>
+
+      <!-- Abas de Navegação Auth -->
+      <div class="tab-switcher">
+        <button type="button" class="tab-btn active" id="tabRegisterBtn" onclick="switchAuthTab('register')">
+          <i class="fa-solid fa-user-plus"></i> Novo Cadastro
+        </button>
+        <button type="button" class="tab-btn" id="tabLoginBtn" onclick="switchAuthTab('login')">
+          <i class="fa-solid fa-right-to-bracket"></i> Já Tenho Conta
+        </button>
+      </div>
+
+      <!-- Formulário de Cadastro de Produtor -->
+      <form id="registerForm" class="auth-form" onsubmit="handleRegister(event)">
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label for="regNome"><i class="fa-regular fa-user"></i> Nome Completo</label>
+            <input type="text" id="regNome" placeholder="Ex: Carlos Batista da Silva" required minlength="3">
+          </div>
+
+          <div class="form-group">
+            <label for="regEmail"><i class="fa-regular fa-envelope"></i> E-mail</label>
+            <input type="email" id="regEmail" placeholder="seuemail@agro.com.br" required>
+          </div>
+
+          <div class="form-group">
+            <label for="regTelefone"><i class="fa-brands fa-whatsapp"></i> Telefone / WhatsApp</label>
+            <input type="tel" id="regTelefone" placeholder="(62) 99999-8888" maxlength="15">
+          </div>
+
+          <div class="form-group">
+            <label for="regSenha"><i class="fa-solid fa-lock"></i> Senha de Acesso</label>
+            <div class="password-wrapper">
+              <input type="password" id="regSenha" placeholder="Mínimo de 6 caracteres" required minlength="6">
+              <button type="button" class="toggle-password" onclick="togglePasswordVisibility('regSenha', this)">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="regTipo"><i class="fa-solid fa-tractor"></i> Perfil na Plataforma</label>
+            <select id="regTipo" required>
+              <option value="PRODUTOR" selected>Produtor Rural</option>
+              <option value="TECNICO">Técnico Agrícola / Agrônomo</option>
+              <option value="ADMIN">Administrador</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btnSubmitRegister">
+          <span>Criar Conta de Produtor</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+
+      <!-- Formulário de Login -->
+      <form id="loginForm" class="auth-form hidden" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="loginEmail"><i class="fa-regular fa-envelope"></i> E-mail</label>
+          <input type="email" id="loginEmail" placeholder="seuemail@agro.com.br" required>
+        </div>
+
+        <div class="form-group">
+          <label for="loginSenha"><i class="fa-solid fa-lock"></i> Senha</label>
+          <div class="password-wrapper">
+            <input type="password" id="loginSenha" placeholder="Digite sua senha" required>
+            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('loginSenha', this)">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" id="btnSubmitLogin">
+          <span>Entrar no Sistema</span>
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+        </button>
+      </form>
+    </section>
+
+    <!-- SEÇÃO 2: PAINEL DE PROPRIEDADES (Visível após autenticação) -->
+    <section id="dashboardSection" class="hidden">
+      
+      <!-- Welcome Header -->
+      <div class="dashboard-banner">
+        <div class="banner-content">
+          <h1>Bem-vindo, <span id="dashUserName">Produtor</span>! 🌾</h1>
+          <p>Cadastre e monitore suas propriedades rurais para acompanhar a evolução climática de cada talhão.</p>
+        </div>
+        <div class="banner-stats">
+          <div class="stat-card">
+            <i class="fa-solid fa-map-location-dot"></i>
+            <div>
+              <span class="stat-value" id="statPropCount">0</span>
+              <span class="stat-label">Propriedades</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <i class="fa-solid fa-chart-area"></i>
+            <div>
+              <span class="stat-value" id="statAreaTotal">0 ha</span>
+              <span class="stat-label">Área Total</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Principal: Formulário de Cadastro + Mapa -->
+      <div class="property-grid-layout">
+        
+        <!-- Formulário de Nova Fazenda -->
+        <div class="section-card property-form-card">
+          <div class="card-header">
+            <div class="icon-badge"><i class="fa-solid fa-wheat-awn"></i></div>
+            <div>
+              <h3>Cadastrar Nova Propriedade Rural</h3>
+              <p class="text-muted">Informe os dados da fazenda e selecione a coordenada exata no mapa.</p>
+            </div>
+          </div>
+
+          <form id="propertyForm" onsubmit="handleCreateProperty(event)">
+            <div class="form-group">
+              <label for="propNome"><i class="fa-solid fa-house-chimney"></i> Nome da Propriedade / Fazenda</label>
+              <input type="text" id="propNome" placeholder="Ex: Fazenda Boa Esperança" required minlength="2">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="propArea"><i class="fa-solid fa-ruler-combined"></i> Área (Hectares)</label>
+                <input type="number" id="propArea" placeholder="Ex: 850" step="0.1" min="0.1" required>
+              </div>
+
+              <div class="form-group flex-1">
+                <label for="propEstado"><i class="fa-solid fa-map"></i> Estado (UF)</label>
+                <select id="propEstado" required onchange="handleStateChange(this.value)">
+                  <option value="">Selecione...</option>
+                  <option value="AC">AC - Acre</option>
+                  <option value="AL">AL - Alagoas</option>
+                  <option value="AP">AP - Amapá</option>
+                  <option value="AM">AM - Amazonas</option>
+                  <option value="BA">BA - Bahia</option>
+                  <option value="CE">CE - Ceará</option>
+                  <option value="DF">DF - Distrito Federal</option>
+                  <option value="ES">ES - Espírito Santo</option>
+                  <option value="GO" selected>GO - Goiás</option>
+                  <option value="MA">MA - Maranhão</option>
+                  <option value="MT">MT - Mato Grosso</option>
+                  <option value="MS">MS - Mato Grosso do Sul</option>
+                  <option value="MG">MG - Minas Gerais</option>
+                  <option value="PA">PA - Pará</option>
+                  <option value="PB">PB - Paraíba</option>
+                  <option value="PR">PR - Paraná</option>
+                  <option value="PE">PE - Pernambuco</option>
+                  <option value="PI">PI - Piauí</option>
+                  <option value="RJ">RJ - Rio de Janeiro</option>
+                  <option value="RN">RN - Rio Grande do Norte</option>
+                  <option value="RS">RS - Rio Grande do Sul</option>
+                  <option value="RO">RO - Rondônia</option>
+                  <option value="RR">RR - Roraima</option>
+                  <option value="SC">SC - Santa Catarina</option>
+                  <option value="SP">SP - São Paulo</option>
+                  <option value="SE">SE - Sergipe</option>
+                  <option value="TO">TO - Tocantins</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="propCidade"><i class="fa-solid fa-city"></i> Cidade / Município</label>
+              <input type="text" id="propCidade" placeholder="Ex: Rio Verde" required minlength="2">
+            </div>
+
+            <!-- Coordenadas Geográficas -->
+            <div class="coords-box">
+              <div class="coords-header">
+                <span><i class="fa-solid fa-crosshairs"></i> Localização Georreferenciada</span>
+                <button type="button" class="btn btn-xs btn-outline" onclick="getUserLocation()">
+                  <i class="fa-solid fa-location-crosshairs"></i> Usar Meu GPS
+                </button>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group flex-1">
+                  <label for="propLat">Latitude</label>
+                  <input type="number" id="propLat" step="0.000001" min="-90" max="90" placeholder="-17.7915" required>
+                </div>
+                <div class="form-group flex-1">
+                  <label for="propLng">Longitude</label>
+                  <input type="number" id="propLng" step="0.000001" min="-180" max="180" placeholder="-50.9201" required>
+                </div>
+              </div>
+              <small class="text-muted"><i class="fa-regular fa-lightbulb"></i> Dica: Clique ou arraste o pino no mapa ao lado para preencher automaticamente.</small>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="btnSubmitProp">
+              <i class="fa-solid fa-plus"></i> Salvar Propriedade Rural
+            </button>
+          </form>
+        </div>
+
+        <!-- Painel do Mapa Interativo -->
+        <div class="section-card map-card">
+          <div class="card-header">
+            <div class="icon-badge"><i class="fa-solid fa-earth-americas"></i></div>
+            <div>
+              <h3>Mapa Interativo de Propriedades</h3>
+              <p class="text-muted">Clique em qualquer local no mapa para fixar as coordenadas da fazenda.</p>
+            </div>
+          </div>
+          
+          <div id="map" class="map-view"></div>
+          
+          <div class="map-footer">
+            <span id="mapSelectedCoords"><i class="fa-solid fa-location-dot"></i> Nenhuma coordenada selecionada</span>
+            <button type="button" class="btn btn-xs btn-outline" onclick="centerMapOnBrazil()">
+              <i class="fa-solid fa-expand"></i> Visão Brasil
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SEÇÃO 3: LISTAGEM DE PROPRIEDADES CADASTRADAS -->
+      <div class="properties-list-section">
+        <div class="section-title-row">
+          <div>
+            <h2>Minhas Propriedades Rurais</h2>
+            <p class="text-muted">Fazendas cadastradas vinculadas ao seu usuário.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="loadProperties()">
+            <i class="fa-solid fa-rotate-right"></i> Atualizar Lista
+          </button>
+        </div>
+
+        <!-- Loading State -->
+        <div id="propsLoading" class="loading-state hidden">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+          <span>Carregando propriedades...</span>
+        </div>
+
+        <!-- Empty State -->
+        <div id="propsEmpty" class="empty-state hidden">
+          <div class="empty-icon"><i class="fa-solid fa-tractor"></i></div>
+          <h3>Nenhuma propriedade cadastrada ainda</h3>
+          <p>Cadastre sua primeira fazenda no formulário acima para começar o monitoramento.</p>
+        </div>
+
+        <!-- Grid de Cards de Propriedades -->
+        <div id="propsGrid" class="properties-grid"></div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-container">
+      <p>🌱 <strong>Clima Safra</strong> — Gestão Agroclimática Inteligente &copy; 2026. Todos os direitos reservados.</p>
+    </div>
+  </footer>
+
+  <!-- Leaflet JS (OpenStreetMap) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Aplicação Front-end -->
+  <script src="app.js"></script>
+</body>
+</html>

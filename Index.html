@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClimaSafra — Painel do Produtor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-6">
+  <div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Cabeçalho -->
+    <header class="bg-emerald-700 text-white p-6 rounded-xl shadow flex justify-between items-center">
+      <div>
+        <h1 class="text-2xl font-bold">🌱 ClimaSafra</h1>
+        <p class="text-sm text-emerald-100">Gestão agroclimática e monitoramento de propriedades</p>
+      </div>
+      <div id="userBadge" class="hidden text-right">
+        <span id="userName" class="block font-medium"></span>
+        <button onclick="logout()" class="text-xs text-emerald-200 underline hover:text-white">Sair</button>
+      </div>
+    </header>
+
+    <!-- Seção 1: Autenticação -->
+    <section id="authSection" class="bg-white p-6 rounded-xl shadow">
+      <h2 class="text-lg font-semibold mb-4 text-emerald-900">Autenticação (Login)</h2>
+      <form id="loginForm" onsubmit="handleLogin(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">E-mail</label>
+          <input id="email" type="email" required class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-600" value="produtor@fazenda.com.br" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Senha</label>
+          <input id="senha" type="password" required class="w-full border rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-emerald-600" value="senhaSegura123" />
+        </div>
+        <div class="md:col-span-2">
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg transition">
+            Entrar na Plataforma
+          </button>
+        </div>
+      </form>
+      <p id="authMessage" class="mt-3 text-sm text-center"></p>
+    </section>
+
+    <!-- Painel Principal (Exibido após Login) -->
+    <main id="mainDashboard" class="space-y-6 hidden">
+      
+      <!-- Cadastro de Propriedade -->
+      <section class="bg-white p-6 rounded-xl shadow">
+        <h2 class="text-lg font-semibold mb-4 text-emerald-900">Cadastrar Nova Fazenda</h2>
+        <form onsubmit="handleCreateProperty(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-3">
+            <label class="block text-sm font-medium mb-1">Nome da Propriedade</label>
+            <input id="propNome" type="text" placeholder="Ex: Fazenda Santa Maria" required class="w-full border rounded-lg p-2.5" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Latitude</label>
+            <input id="propLat" type="number" step="any" placeholder="-16.3285" required class="w-full border rounded-lg p-2.5" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Longitude</label>
+            <input id="propLong" type="number" step="any" placeholder="-48.9534" required class="w-full border rounded-lg p-2.5" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Área (Hectares)</label>
+            <input id="propArea" type="number" step="any" placeholder="850" required class="w-full border rounded-lg p-2.5" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Cidade</label>
+            <input id="propCidade" type="text" placeholder="Anápolis" required class="w-full border rounded-lg p-2.5" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Estado (UF)</label>
+            <input id="propUF" type="text" maxlength="2" placeholder="GO" required class="w-full border rounded-lg p-2.5 uppercase" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 rounded-lg transition">
+              + Adicionar Fazenda
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Lista de Propriedades -->
+      <section class="bg-white p-6 rounded-xl shadow">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-lg font-semibold text-emerald-900">Propriedades Cadastradas</h2>
+          <button onclick="loadProperties()" class="text-sm text-emerald-700 hover:underline">Atualizar</button>
+        </div>
+        <div id="propertiesList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <p class="text-slate-400 text-sm">Carregando fazendas...</p>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3333/v1';
+
+    function checkSession() {
+      const token = localStorage.getItem('token');
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
+      if (token && user.nome) {
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('mainDashboard').classList.remove('hidden');
+        document.getElementById('userBadge').classList.remove('hidden');
+        document.getElementById('userName').textContent = user.nome;
+        loadProperties();
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const senha = document.getElementById('senha').value;
+      const msg = document.getElementById('authMessage');
+
+      try {
+        const res = await fetch(`${API_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, senha })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Credenciais inválidas');
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.usuario));
+        checkSession();
+      } catch (err) {
+        msg.className = 'mt-3 text-sm text-center text-red-600';
+        msg.textContent = err.message;
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.reload();
+    }
+
+    async function loadProperties() {
+      const token = localStorage.getItem('token');
+      const container = document.getElementById('propertiesList');
+
+      try {
+        const res = await fetch(`${API_URL}/properties`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const list = await res.json();
+
+        if (list.length === 0) {
+          container.innerHTML = '<p class="text-slate-400 text-sm md:col-span-2">Nenhuma fazenda encontrada. Cadastre a primeira acima.</p>';
+          return;
+        }
+
+        container.innerHTML = list.map(p => `
+          <div class="border border-slate-200 p-4 rounded-lg hover:border-emerald-500 transition">
+            <h3 class="font-bold text-emerald-950">${p.nome}</h3>
+            <p class="text-xs text-slate-500 mb-2">${p.cidade} - ${p.estado}</p>
+            <div class="text-sm space-y-1">
+              <p><span class="text-slate-500">Área:</span> ${p.areaHectares} ha</p>
+              <p><span class="text-slate-500">Coordenadas:</span> ${p.latitude}, ${p.longitude}</p>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = '<p class="text-red-500 text-sm">Erro ao carregar lista de fazendas.</p>';
+      }
+    }
+
+    async function handleCreateProperty(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+
+      const payload = {
+        nome: document.getElementById('propNome').value,
+        latitude: parseFloat(document.getElementById('propLat').value),
+        longitude: parseFloat(document.getElementById('propLong').value),
+        areaHectares: parseFloat(document.getElementById('propArea').value),
+        cidade: document.getElementById('propCidade').value,
+        estado: document.getElementById('propUF').value.toUpperCase()
+      };
+
+      try {
+        const res = await fetch(`${API_URL}/properties`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || 'Falha ao salvar propriedade');
+        }
+
+        e.target.reset();
+        loadProperties();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    checkSession();
+  </script>
+</body>
+</html>
