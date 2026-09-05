@@ -4,6 +4,10 @@ API backend para a plataforma **Clima Safra**, desenvolvida para auxílio a prod
 
 ---
 
+Para detalhes aprofundados sobre arquitetura, modelo conceitual de banco de dados, regras de negócio, requisitos funcionais e roadmap, consulte o [Documento de Especificações](file:///c:/Users/carlo/OneDrive/Documentos/PROJETOS/Clima_Safra/ESPECIFICACOES.md).
+
+---
+
 ## 🚀 Tecnologias
 
 - **Node.js** & **TypeScript**
