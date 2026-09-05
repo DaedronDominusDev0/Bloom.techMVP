@@ -1,0 +1,50 @@
+datasource db {
+  provider = "sqlite" // Se for usar PostgreSQL, troque para "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Usuario {
+  id            String             @id @default(uuid())
+  nome          String
+  email         String             @unique
+  senhaHash     String
+  telefone      String?
+  tipo          String             @default("PRODUTOR") // PRODUTOR, TECNICO, ADMIN
+  criadoEm      DateTime           @default(now())
+  propriedades  PropriedadeRural[]
+
+  @@map("usuarios")
+}
+
+model PropriedadeRural {
+  id            String            @id @default(uuid())
+  nome          String
+  latitude      Float
+  longitude     Float
+  areaHectares  Float
+  cidade        String
+  estado        String
+  usuarioId     String
+  usuario       Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  culturas      CulturaAgricola[]
+  criadoEm      DateTime          @default(now())
+
+  @@map("propriedades_rurais")
+}
+
+model CulturaAgricola {
+  id                    String           @id @default(uuid())
+  propriedadeId         String
+  propriedade           PropriedadeRural @relation(fields: [propriedadeId], references: [id], onDelete: Cascade)
+  tipo                  String           // SOJA, MILHO
+  estadioAtual          String           // ex: R1, VT
+  produtividadeEsperada Float            // sacas/ha
+  dataPlantio           DateTime
+  atualizadoEm          DateTime         @updatedAt
+
+  @@map("culturas_agricolas")
+}
