@@ -10,6 +10,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
   const authHeader = req.headers.authorization;
 
   if (!authHeader) {
+    console.warn(`[AuthMiddleware] Acesso negado: cabeçalho Authorization ausente na rota [${req.method}] ${req.originalUrl}`);
     res.status(401).json({ mensagem: "Token de autenticação não fornecido" });
     return;
   }
@@ -21,9 +22,11 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     const decoded = jwt.verify(token, secret) as TokenPayload;
 
     (req as any).usuarioId = decoded.sub;
+    (req as any).user = { id: decoded.sub, email: decoded.email };
 
     return next();
-  } catch (err) {
+  } catch (err: any) {
+    console.warn(`[AuthMiddleware] Falha na validação do token JWT na rota [${req.method}] ${req.originalUrl}:`, err.message);
     res.status(401).json({ mensagem: "Token inválido ou expirado" });
     return;
   }

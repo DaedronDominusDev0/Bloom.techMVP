@@ -1,336 +1,3745 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Clima Safra — Monitoramento Agroclimático e Gestão Territorial</title>
-  
-  <!-- Fontes Google Inter e Plus Jakarta Sans -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClimaSafra — Painel do Produtor & Monitoramento Territorial</title>
+
+  <!-- Fontes & Ícones -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-  
-  <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  
-  <!-- Leaflet CSS (Mapas) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-  
-  <!-- Estilos Customizados -->
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
-  <!-- Top Navigation Bar -->
-  <header class="navbar">
-    <div class="nav-container">
-      <div class="brand">
-        <div class="brand-icon">🌱</div>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <!-- Leaflet.draw CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            heading: ['Plus Jakarta Sans', 'sans-serif'],
+          }
+        }
+      }
+    };
+    // Inicialização de tema imediata para prevenir efeito FOUC
+    (function () {
+      const savedTheme = localStorage.getItem('clima_safra_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    })();
+  </script>
+
+  <style>
+    /* Estilização noturna para o Leaflet */
+    .dark .leaflet-tile-pane {
+      filter: brightness(0.68) invert(1) contrast(1.15) hue-rotate(195deg) saturate(0.35);
+      transition: filter 0.3s ease;
+    }
+
+    .dark .leaflet-container {
+      background: #0b0f19;
+    }
+
+    .dark .leaflet-popup-content-wrapper,
+    .dark .leaflet-popup-tip {
+      background: #1e293b;
+      color: #f1f5f9;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+      border: 1px solid #334155;
+    }
+
+    .dark .leaflet-popup-content {
+      color: #f1f5f9;
+    }
+
+    .dark .leaflet-bar a {
+      background-color: #1e293b;
+      color: #f1f5f9;
+      border-bottom: 1px solid #334155;
+    }
+
+    .dark .leaflet-bar a:hover {
+      background-color: #334155;
+      color: #10b981;
+    }
+
+    /* Otimização Completa para Impressão do Relatório Diário (Padrão Preto de Alto Contraste) */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm 10mm 12mm 10mm;
+      }
+
+      /* Reseta estilos do body com PRETO ABSOLUTO como padrão das fontes */
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        font-family: 'Inter', sans-serif !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        height: auto !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* Oculta todos os nós fora do modal de relatório */
+      body > *:not(#modalDailyReport) {
+        display: none !important;
+      }
+
+      /* Transforma o modal em página fluida contínua */
+      #modalDailyReport {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+        inset: auto !important;
+        z-index: auto !important;
+      }
+
+      #modalDailyReport .modal-content {
+        position: static !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+        border-radius: 0 !important;
+      }
+
+      /* Desbloqueia o container de rolagem do relatório para paginar normalmente */
+      #reportScrollArea {
+        position: static !important;
+        display: block !important;
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+
+      #reportBody {
+        display: block !important;
+        overflow: visible !important;
+        height: auto !important;
+        max-height: none !important;
+        color: #000000 !important;
+      }
+
+      /* FORÇA PRETO COMO PADRÃO DE TODAS AS FONTES NO RELATÓRIO IMPRESSO */
+      #reportBody p,
+      #reportBody span,
+      #reportBody label,
+      #reportBody div,
+      #reportBody small,
+      #reportBody td,
+      #reportBody th,
+      #reportBody h1,
+      #reportBody h2,
+      #reportBody h3,
+      #reportBody h4,
+      #reportBody h5,
+      #reportBody strong,
+      #reportBody b,
+      #reportBody .text-slate-400,
+      #reportBody .text-slate-500,
+      #reportBody .text-slate-600,
+      #reportBody .text-slate-700,
+      #reportBody .text-slate-800,
+      #reportBody .text-slate-900,
+      #reportBody .dark\:text-slate-100,
+      #reportBody .dark\:text-slate-200,
+      #reportBody .dark\:text-slate-300,
+      #reportBody .dark\:text-slate-400 {
+        color: #000000 !important;
+        opacity: 1 !important;
+      }
+
+      /* Títulos e subtítulos destacados em preto sólido */
+      #modalDailyReport h1,
+      #modalDailyReport h2,
+      #modalDailyReport h3,
+      #modalDailyReport h4 {
+        color: #000000 !important;
+        font-weight: 800 !important;
+      }
+
+      /* KPIs numéricos em preto com máxima nitidez */
+      #kpiTempMin,
+      #kpiTempMax,
+      #kpiChuva,
+      #kpiEto,
+      #kpiSaldo {
+        color: #000000 !important;
+        font-weight: 900 !important;
+      }
+
+      #kpiSaldoDesc {
+        color: #000000 !important;
+        font-weight: 600 !important;
+      }
+
+      /* Oculta botões e elementos interativos na impressão */
+      button,
+      .no-print,
+      #modalDailyReport button,
+      #selectTalhaoGrafico {
+        display: none !important;
+      }
+
+      #reportPrintTalhaoNome {
+        display: inline-block !important;
+        color: #000000 !important;
+        font-weight: 800 !important;
+      }
+
+      /* Cabeçalho Executivo do Documento no papel */
+      #modalDailyReport .modal-content > div:first-child {
+        background: #0f172a !important;
+        color: #ffffff !important;
+        border-radius: 8px !important;
+        padding: 16px 20px !important;
+        margin-bottom: 16px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+      }
+
+      #modalDailyReport .modal-content > div:first-child * {
+        color: #ffffff !important;
+      }
+
+      /* Força fundo branco e bordas nítidas escuras nos cards */
+      .bg-white,
+      .dark\:bg-slate-900,
+      .dark\:bg-slate-950,
+      .bg-slate-50,
+      .dark\:bg-slate-900\/70 {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        border: 1.5px solid #334155 !important;
+      }
+
+      /* Evita quebras indesejadas no meio de seções, cards ou gráficos */
+      .report-card,
+      .report-section,
+      #reportAlertasContainer > div,
+      .rounded-2xl,
+      .rounded-xl,
+      table,
+      tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      /* Gráficos em layout de impressão */
+      .grid.grid-cols-1.lg\:grid-cols-2 {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 16px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      .relative.h-64 {
+        height: 220px !important;
+        max-height: 220px !important;
+      }
+
+      canvas {
+        max-width: 100% !important;
+        height: 200px !important;
+      }
+
+      /* Tabela de pulverização das próximas 12h com texto preto e linhas nítidas */
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 10px !important;
+      }
+
+      th {
+        background-color: #f1f5f9 !important;
+        color: #000000 !important;
+        font-weight: 800 !important;
+        border-bottom: 2px solid #000000 !important;
+        padding: 6px 8px !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      td {
+        border-bottom: 1px solid #cbd5e1 !important;
+        padding: 6px 8px !important;
+        color: #000000 !important;
+        font-weight: 600 !important;
+      }
+
+      /* Badges na impressão com texto preto em alto contraste */
+      .bg-emerald-100, .dark\:bg-emerald-950\/80 {
+        background-color: #d1fae5 !important;
+        color: #000000 !important;
+        font-weight: 800 !important;
+        border: 1px solid #059669 !important;
+      }
+      .bg-amber-100, .dark\:bg-amber-950\/80 {
+        background-color: #fef3c7 !important;
+        color: #000000 !important;
+        font-weight: 800 !important;
+        border: 1px solid #d97706 !important;
+      }
+      .bg-red-100, .dark\:bg-red-950\/80 {
+        background-color: #fee2e2 !important;
+        color: #000000 !important;
+        font-weight: 800 !important;
+        border: 1px solid #dc2626 !important;
+      }
+
+      /* Alertas com borda escura e texto em preto */
+      #reportAlertasContainer > div {
+        border-left: 5px solid #000000 !important;
+        background-color: #f8fafc !important;
+        color: #000000 !important;
+      }
+
+      #reportAlertasContainer > div * {
+        color: #000000 !important;
+      }
+
+      /* Rodapé formal em preto */
+      #reportPrintFooter {
+        display: block !important;
+        margin-top: 20px !important;
+        padding-top: 10px !important;
+        border-top: 1.5px solid #000000 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+      }
+
+      #reportPrintFooter * {
+        color: #000000 !important;
+        font-weight: 700 !important;
+      }
+    }
+  </style>
+</head>
+
+<body
+  class="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen p-4 sm:p-6 transition-colors duration-200">
+  <div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Cabeçalho Principal -->
+    <header
+      class="bg-emerald-700 dark:bg-emerald-800 text-white p-5 sm:p-6 rounded-2xl shadow-md flex justify-between items-center transition-colors">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-emerald-600/60 rounded-xl flex items-center justify-center text-xl shadow-inner">
+          🌱
+        </div>
         <div>
-          <span class="brand-title">Clima<span class="highlight">Safra</span></span>
-          <span class="brand-sub">Inteligência Agroclimática</span>
+          <h1 class="text-xl sm:text-2xl font-bold font-heading">ClimaSafra</h1>
+          <p class="text-xs sm:text-sm text-emerald-100">Inteligência agroclimática e gestão territorial de propriedades
+          </p>
         </div>
       </div>
-
-      <div class="nav-actions">
-        <div class="api-status-badge" id="apiStatusBadge">
-          <span class="status-dot online"></span>
-          <span id="apiStatusText">API Online</span>
-        </div>
-
-        <div class="user-session hidden" id="userSession">
-          <div class="user-info">
-            <span class="user-name" id="navUserName">Produtor Rural</span>
-            <span class="user-badge" id="navUserBadge">PRODUTOR</span>
-          </div>
-          <button class="btn btn-outline-danger btn-sm" id="btnLogout" title="Encerrar sessão">
+      <div class="flex items-center gap-3">
+        <!-- Alternador de Tema Noturno / Claro -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" type="button"
+          class="w-10 h-10 rounded-xl bg-emerald-800/80 hover:bg-emerald-900 text-white flex items-center justify-center transition shadow-sm"
+          title="Alternar Modo Noturno" aria-label="Alternar Modo Noturno">
+          <i id="themeIcon" class="fa-solid fa-moon"></i>
+        </button>
+        <!-- Badge do Produtor Logado -->
+        <div id="userBadge" class="hidden text-right border-l border-emerald-600/60 pl-3">
+          <span id="userName" class="block font-semibold text-sm"></span>
+          <button onclick="logout()" class="text-xs text-emerald-200 underline hover:text-white">
             <i class="fa-solid fa-arrow-right-from-bracket"></i> Sair
           </button>
         </div>
       </div>
-    </div>
-  </header>
+    </header>
 
-  <!-- Main Container -->
-  <main class="main-content">
+    <!-- Notificações Toast -->
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Toast Notifications Container -->
-    <div id="toastContainer" class="toast-container"></div>
-
-    <!-- SEÇÃO 1: AUTENTICAÇÃO (Cadastro / Login do Produtor) -->
-    <section id="authSection" class="section-card auth-container">
-      <div class="auth-header">
-        <div class="auth-icon-circle">
-          <i class="fa-solid fa-seedling"></i>
+    <!-- Seção 1: Autenticação (Login) -->
+    <section id="authSection"
+      class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 rounded-2xl shadow-sm max-w-lg mx-auto transition-colors">
+      <div class="text-center mb-6">
+        <div
+          class="w-12 h-12 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 rounded-full flex items-center justify-center text-2xl mx-auto mb-3">
+          <i class="fa-solid fa-lock"></i>
         </div>
-        <h2>Acesse a Plataforma Clima Safra</h2>
-        <p class="text-muted">Cadastre-se para gerenciar suas propriedades rurais e monitorar o clima da sua safra com precisão.</p>
+        <h2 class="text-xl font-bold font-heading text-emerald-900 dark:text-emerald-400">Acesse sua Conta</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Entre para gerenciar suas fazendas e talhões de cultivo
+        </p>
       </div>
 
-      <!-- Abas de Navegação Auth -->
-      <div class="tab-switcher">
-        <button type="button" class="tab-btn active" id="tabRegisterBtn" onclick="switchAuthTab('register')">
-          <i class="fa-solid fa-user-plus"></i> Novo Cadastro
-        </button>
-        <button type="button" class="tab-btn" id="tabLoginBtn" onclick="switchAuthTab('login')">
-          <i class="fa-solid fa-right-to-bracket"></i> Já Tenho Conta
-        </button>
-      </div>
-
-      <!-- Formulário de Cadastro de Produtor -->
-      <form id="registerForm" class="auth-form" onsubmit="handleRegister(event)">
-        <div class="form-grid">
-          <div class="form-group full-width">
-            <label for="regNome"><i class="fa-regular fa-user"></i> Nome Completo</label>
-            <input type="text" id="regNome" placeholder="Ex: Carlos Batista da Silva" required minlength="3">
-          </div>
-
-          <div class="form-group">
-            <label for="regEmail"><i class="fa-regular fa-envelope"></i> E-mail</label>
-            <input type="email" id="regEmail" placeholder="seuemail@agro.com.br" required>
-          </div>
-
-          <div class="form-group">
-            <label for="regTelefone"><i class="fa-brands fa-whatsapp"></i> Telefone / WhatsApp</label>
-            <input type="tel" id="regTelefone" placeholder="(62) 99999-8888" maxlength="15">
-          </div>
-
-          <div class="form-group">
-            <label for="regSenha"><i class="fa-solid fa-lock"></i> Senha de Acesso</label>
-            <div class="password-wrapper">
-              <input type="password" id="regSenha" placeholder="Mínimo de 6 caracteres" required minlength="6">
-              <button type="button" class="toggle-password" onclick="togglePasswordVisibility('regSenha', this)">
-                <i class="fa-regular fa-eye"></i>
-              </button>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="regTipo"><i class="fa-solid fa-tractor"></i> Perfil na Plataforma</label>
-            <select id="regTipo" required>
-              <option value="PRODUTOR" selected>Produtor Rural</option>
-              <option value="TECNICO">Técnico Agrícola / Agrônomo</option>
-              <option value="ADMIN">Administrador</option>
-            </select>
-          </div>
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">
+            <i class="fa-solid fa-envelope text-emerald-600"></i> E-mail
+          </label>
+          <input id="email" type="email" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition"
+            value="carlos@fazenda.com.br" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">
+            <i class="fa-solid fa-key text-emerald-600"></i> Senha
+          </label>
+          <input id="senha" type="password" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition"
+            value="123456" />
         </div>
 
-        <button type="submit" class="btn btn-primary btn-block" id="btnSubmitRegister">
-          <span>Criar Conta de Produtor</span>
+        <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+          <span><i class="fa-solid fa-circle-check mr-1.5 text-emerald-600"></i> Conta Teste: <strong>carlos@fazenda.com.br</strong> / <strong>123456</strong></span>
+          <button type="button" onclick="preencherDemo('carlos@fazenda.com.br', '123456')" class="font-bold underline hover:text-emerald-900 dark:hover:text-emerald-100">Preencher</button>
+        </div>
+
+        <button type="submit" id="btnLoginSubmit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition shadow-md flex items-center justify-center gap-2">
+          <span>Entrar na Plataforma</span>
           <i class="fa-solid fa-arrow-right"></i>
         </button>
       </form>
-
-      <!-- Formulário de Login -->
-      <form id="loginForm" class="auth-form hidden" onsubmit="handleLogin(event)">
-        <div class="form-group">
-          <label for="loginEmail"><i class="fa-regular fa-envelope"></i> E-mail</label>
-          <input type="email" id="loginEmail" placeholder="seuemail@agro.com.br" required>
-        </div>
-
-        <div class="form-group">
-          <label for="loginSenha"><i class="fa-solid fa-lock"></i> Senha</label>
-          <div class="password-wrapper">
-            <input type="password" id="loginSenha" placeholder="Digite sua senha" required>
-            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('loginSenha', this)">
-              <i class="fa-regular fa-eye"></i>
-            </button>
-          </div>
-        </div>
-
-        <button type="submit" class="btn btn-primary btn-block" id="btnSubmitLogin">
-          <span>Entrar no Sistema</span>
-          <i class="fa-solid fa-arrow-right-to-bracket"></i>
-        </button>
-      </form>
+      <p id="authMessage" class="mt-4 text-sm text-center font-medium"></p>
     </section>
 
-    <!-- SEÇÃO 2: PAINEL DE PROPRIEDADES (Visível após autenticação) -->
-    <section id="dashboardSection" class="hidden">
-      
-      <!-- Welcome Header -->
-      <div class="dashboard-banner">
-        <div class="banner-content">
-          <h1>Bem-vindo, <span id="dashUserName">Produtor</span>! 🌾</h1>
-          <p>Cadastre e monitore suas propriedades rurais para acompanhar a evolução climática de cada talhão.</p>
+    <!-- Painel Principal (Exibido após Autenticação) -->
+    <main id="mainDashboard" class="space-y-6 hidden">
+
+      <!-- Banner de Resumo -->
+      <div
+        class="bg-gradient-to-r from-emerald-800 to-emerald-600 text-white p-6 rounded-2xl shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h2 class="text-xl font-bold font-heading">Painel de Monitoramento Territorial 🌾</h2>
+          <p class="text-emerald-100 text-sm">Gerencie suas propriedades e os ciclos de cultivo em cada talhão.</p>
         </div>
-        <div class="banner-stats">
-          <div class="stat-card">
-            <i class="fa-solid fa-map-location-dot"></i>
-            <div>
-              <span class="stat-value" id="statPropCount">0</span>
-              <span class="stat-label">Propriedades</span>
-            </div>
-          </div>
-          <div class="stat-card">
-            <i class="fa-solid fa-chart-area"></i>
-            <div>
-              <span class="stat-value" id="statAreaTotal">0 ha</span>
-              <span class="stat-label">Área Total</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Grid Principal: Formulário de Cadastro + Mapa -->
-      <div class="property-grid-layout">
-        
-        <!-- Formulário de Nova Fazenda -->
-        <div class="section-card property-form-card">
-          <div class="card-header">
-            <div class="icon-badge"><i class="fa-solid fa-wheat-awn"></i></div>
-            <div>
-              <h3>Cadastrar Nova Propriedade Rural</h3>
-              <p class="text-muted">Informe os dados da fazenda e selecione a coordenada exata no mapa.</p>
-            </div>
-          </div>
-
-          <form id="propertyForm" onsubmit="handleCreateProperty(event)">
-            <div class="form-group">
-              <label for="propNome"><i class="fa-solid fa-house-chimney"></i> Nome da Propriedade / Fazenda</label>
-              <input type="text" id="propNome" placeholder="Ex: Fazenda Boa Esperança" required minlength="2">
-            </div>
-
-            <div class="form-row">
-              <div class="form-group flex-1">
-                <label for="propArea"><i class="fa-solid fa-ruler-combined"></i> Área (Hectares)</label>
-                <input type="number" id="propArea" placeholder="Ex: 850" step="0.1" min="0.1" required>
-              </div>
-
-              <div class="form-group flex-1">
-                <label for="propEstado"><i class="fa-solid fa-map"></i> Estado (UF)</label>
-                <select id="propEstado" required onchange="handleStateChange(this.value)">
-                  <option value="">Selecione...</option>
-                  <option value="AC">AC - Acre</option>
-                  <option value="AL">AL - Alagoas</option>
-                  <option value="AP">AP - Amapá</option>
-                  <option value="AM">AM - Amazonas</option>
-                  <option value="BA">BA - Bahia</option>
-                  <option value="CE">CE - Ceará</option>
-                  <option value="DF">DF - Distrito Federal</option>
-                  <option value="ES">ES - Espírito Santo</option>
-                  <option value="GO" selected>GO - Goiás</option>
-                  <option value="MA">MA - Maranhão</option>
-                  <option value="MT">MT - Mato Grosso</option>
-                  <option value="MS">MS - Mato Grosso do Sul</option>
-                  <option value="MG">MG - Minas Gerais</option>
-                  <option value="PA">PA - Pará</option>
-                  <option value="PB">PB - Paraíba</option>
-                  <option value="PR">PR - Paraná</option>
-                  <option value="PE">PE - Pernambuco</option>
-                  <option value="PI">PI - Piauí</option>
-                  <option value="RJ">RJ - Rio de Janeiro</option>
-                  <option value="RN">RN - Rio Grande do Norte</option>
-                  <option value="RS">RS - Rio Grande do Sul</option>
-                  <option value="RO">RO - Rondônia</option>
-                  <option value="RR">RR - Roraima</option>
-                  <option value="SC">SC - Santa Catarina</option>
-                  <option value="SP">SP - São Paulo</option>
-                  <option value="SE">SE - Sergipe</option>
-                  <option value="TO">TO - Tocantins</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="propCidade"><i class="fa-solid fa-city"></i> Cidade / Município</label>
-              <input type="text" id="propCidade" placeholder="Ex: Rio Verde" required minlength="2">
-            </div>
-
-            <!-- Coordenadas Geográficas -->
-            <div class="coords-box">
-              <div class="coords-header">
-                <span><i class="fa-solid fa-crosshairs"></i> Localização Georreferenciada</span>
-                <button type="button" class="btn btn-xs btn-outline" onclick="getUserLocation()">
-                  <i class="fa-solid fa-location-crosshairs"></i> Usar Meu GPS
-                </button>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group flex-1">
-                  <label for="propLat">Latitude</label>
-                  <input type="number" id="propLat" step="0.000001" min="-90" max="90" placeholder="-17.7915" required>
-                </div>
-                <div class="form-group flex-1">
-                  <label for="propLng">Longitude</label>
-                  <input type="number" id="propLng" step="0.000001" min="-180" max="180" placeholder="-50.9201" required>
-                </div>
-              </div>
-              <small class="text-muted"><i class="fa-regular fa-lightbulb"></i> Dica: Clique ou arraste o pino no mapa ao lado para preencher automaticamente.</small>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-block" id="btnSubmitProp">
-              <i class="fa-solid fa-plus"></i> Salvar Propriedade Rural
-            </button>
-          </form>
-        </div>
-
-        <!-- Painel do Mapa Interativo -->
-        <div class="section-card map-card">
-          <div class="card-header">
-            <div class="icon-badge"><i class="fa-solid fa-earth-americas"></i></div>
-            <div>
-              <h3>Mapa Interativo de Propriedades</h3>
-              <p class="text-muted">Clique em qualquer local no mapa para fixar as coordenadas da fazenda.</p>
-            </div>
-          </div>
-          
-          <div id="map" class="map-view"></div>
-          
-          <div class="map-footer">
-            <span id="mapSelectedCoords"><i class="fa-solid fa-location-dot"></i> Nenhuma coordenada selecionada</span>
-            <button type="button" class="btn btn-xs btn-outline" onclick="centerMapOnBrazil()">
-              <i class="fa-solid fa-expand"></i> Visão Brasil
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- SEÇÃO 3: LISTAGEM DE PROPRIEDADES CADASTRADAS -->
-      <div class="properties-list-section">
-        <div class="section-title-row">
+        <div class="flex items-center gap-4 bg-emerald-900/40 p-3 rounded-xl border border-emerald-500/20">
           <div>
-            <h2>Minhas Propriedades Rurais</h2>
-            <p class="text-muted">Fazendas cadastradas vinculadas ao seu usuário.</p>
+            <span class="text-xs text-emerald-200 block uppercase font-bold tracking-wide">Propriedades</span>
+            <span id="statPropCount" class="text-2xl font-black font-heading">0</span>
           </div>
-          <button class="btn btn-outline btn-sm" onclick="loadProperties()">
+          <div class="h-8 w-px bg-emerald-500/40"></div>
+          <div>
+            <span class="text-xs text-emerald-200 block uppercase font-bold tracking-wide">Área Total</span>
+            <span id="statAreaTotal" class="text-2xl font-black font-heading">0 ha</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid: Formulário de Cadastro + Mapa Interativo -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- Formulário de Nova Fazenda -->
+        <section
+          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm transition-colors flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-3 mb-4">
+              <div
+                class="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 rounded-xl flex items-center justify-center text-lg">
+                <i class="fa-solid fa-wheat-awn"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold font-heading text-emerald-900 dark:text-emerald-400">Cadastrar Nova Fazenda
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Clique no mapa ao lado para capturar as
+                  coordenadas exatas</p>
+              </div>
+            </div>
+
+            <form id="propertyForm" onsubmit="handleCreateProperty(event)" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Nome da
+                  Propriedade</label>
+                <input id="propNome" type="text" placeholder="Ex: Fazenda Santa Maria" required
+                  class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 transition text-sm" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Área
+                    (Hectares)</label>
+                  <input id="propArea" type="number" step="0.1" min="0.1" placeholder="850" required
+                    class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 transition text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Estado (UF)</label>
+                  <input id="propUF" type="text" maxlength="2" placeholder="GO" required
+                    class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 uppercase outline-none focus:ring-2 focus:ring-emerald-600 transition text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Cidade</label>
+                <input id="propCidade" type="text" placeholder="Rio Verde" required
+                  class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 transition text-sm" />
+              </div>
+
+              <!-- Coordenadas Georreferenciadas -->
+              <div
+                class="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-800">
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                    <i class="fa-solid fa-crosshairs text-emerald-600"></i> Localização (Lat / Lng)
+                  </span>
+                  <button type="button" onclick="getUserLocation()"
+                    class="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+                    <i class="fa-solid fa-location-crosshairs"></i> Usar GPS
+                  </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="propLat" type="number" step="any" placeholder="Latitude (-16.32)" required
+                    class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-lg p-2 text-xs outline-none focus:ring-1 focus:ring-emerald-600" />
+                  <input id="propLong" type="number" step="any" placeholder="Longitude (-48.95)" required
+                    class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-lg p-2 text-xs outline-none focus:ring-1 focus:ring-emerald-600" />
+                </div>
+              </div>
+
+              <button type="submit" id="btnSubmitProp"
+                class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition shadow-sm flex items-center justify-center gap-2 text-sm mt-2">
+                <i class="fa-solid fa-plus"></i>
+                <span>Adicionar Fazenda</span>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Painel do Mapa Interativo Leaflet -->
+        <section
+          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm transition-colors flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-3">
+              <div
+                class="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 rounded-xl flex items-center justify-center text-lg">
+                <i class="fa-solid fa-earth-americas"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold font-heading text-emerald-900 dark:text-emerald-400">Mapa Territorial</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Clique para capturar coordenadas ou visualizar
+                  talhões</p>
+              </div>
+            </div>
+            <button type="button" onclick="centerMapBrazil()"
+              class="px-2.5 py-1 text-xs border border-slate-300 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <i class="fa-solid fa-expand"></i> Brasil
+            </button>
+          </div>
+
+          <!-- Banner Informativo do Modo Desenho -->
+          <div id="drawingBanner"
+            class="hidden mb-3 p-3 bg-emerald-600 text-white rounded-xl text-xs font-semibold flex items-center justify-between shadow-md transition-all">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+              <span><strong>Modo Desenho de Talhão Ativo:</strong> Clique no mapa para marcar os vértices. Clique no 1º
+                ponto para fechar.</span>
+            </div>
+            <button type="button" onclick="cancelarDesenhoTalhao()"
+              class="px-2.5 py-1 bg-white/20 hover:bg-white/30 text-white rounded-lg text-xs font-bold transition">
+              Cancelar
+            </button>
+          </div>
+
+          <!-- Elemento do Mapa -->
+          <div id="map" class="w-full h-80 sm:h-96 rounded-xl border border-slate-200 dark:border-slate-800 z-10"></div>
+
+          <!-- Legenda de Status Hídrico dos Talhões & Coordenadas -->
+          <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status Hídrico:</span>
+              <span class="flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shadow-xs"></span> Normal (&gt;55%)
+              </span>
+              <span class="flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shadow-xs"></span> Atenção (35-55%)
+              </span>
+              <span class="flex items-center gap-1 text-[11px] text-red-700 dark:text-red-400 font-medium">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block shadow-xs"></span> Crítico (&lt;35%)
+              </span>
+            </div>
+            <span id="mapCoordsLabel" class="text-xs text-slate-500 dark:text-slate-400 font-mono">
+              <i class="fa-solid fa-location-dot text-emerald-600"></i> Clique para marcar coordenadas
+            </span>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Lista de Propriedades com Botões de Cultura e Ações -->
+      <section
+        class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm transition-colors">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold font-heading text-emerald-900 dark:text-emerald-400">Minhas
+              Propriedades Rurais</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Fazendas e talhões ativos monitorados</p>
+          </div>
+          <button onclick="loadProperties()"
+            class="text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5">
             <i class="fa-solid fa-rotate-right"></i> Atualizar Lista
           </button>
         </div>
 
-        <!-- Loading State -->
-        <div id="propsLoading" class="loading-state hidden">
-          <i class="fa-solid fa-circle-notch fa-spin"></i>
-          <span>Carregando propriedades...</span>
+        <div id="propertiesList" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <p class="text-slate-400 text-sm">Carregando fazendas...</p>
         </div>
+      </section>
 
-        <!-- Empty State -->
-        <div id="propsEmpty" class="empty-state hidden">
-          <div class="empty-icon"><i class="fa-solid fa-tractor"></i></div>
-          <h3>Nenhuma propriedade cadastrada ainda</h3>
-          <p>Cadastre sua primeira fazenda no formulário acima para começar o monitoramento.</p>
+    </main>
+
+  </div>
+
+  <!-- Modal: Editar Propriedade Rural -->
+  <div id="modalEditProperty"
+    class="modal fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-center justify-center p-4"
+    style="display: none;">
+    <div
+      class="modal-content bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl transition-colors">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold font-heading text-emerald-900 dark:text-emerald-400 flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-emerald-600"></i> Editar Propriedade
+        </h3>
+        <button type="button" onclick="fecharModal('modalEditProperty')"
+          class="text-slate-400 hover:text-red-500 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="formEditProperty" onsubmit="handleUpdateProperty(event)" class="space-y-3">
+        <input type="hidden" id="editPropertyId" />
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Nome:</label>
+          <input type="text" id="editPropertyName" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
         </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Área (ha):</label>
+            <input type="number" step="0.1" id="editPropertyArea" required
+              class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Estado (UF):</label>
+            <input type="text" id="editPropertyState" maxlength="2" required
+              class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 uppercase outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Cidade:</label>
+          <input type="text" id="editPropertyCity" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="fecharModal('modalEditProperty')"
+            class="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-sm">
+            Cancelar
+          </button>
+          <button type="submit"
+            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition text-sm font-semibold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> Salvar Alterações
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
-        <!-- Grid de Cards de Propriedades -->
-        <div id="propsGrid" class="properties-grid"></div>
+  <!-- Modal: Cadastrar Nova Cultura / Talhão -->
+  <div id="modalAddCrop" class="modal fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-center justify-center p-4"
+    style="display: none;">
+    <div
+      class="modal-content bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl transition-colors">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-bold font-heading text-emerald-900 dark:text-emerald-400 flex items-center gap-2">
+          <i class="fa-solid fa-seedling text-emerald-600"></i> Cadastrar Cultura / Talhão
+        </h3>
+        <button type="button" onclick="fecharModal('modalAddCrop')" class="text-slate-400 hover:text-red-500 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="formAddCrop" onsubmit="handleCreateCrop(event)" class="space-y-3">
+        <input type="hidden" id="cropPropertyId" />
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Cultura Agrícola:</label>
+          <input type="text" id="cropTipo" placeholder="Ex: SOJA, MILHO, ALGODÃO" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Estádio Atual:</label>
+            <input type="text" id="cropEstadio" placeholder="Ex: VE, V4, R1, R5" required
+              class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Prod. Esperada
+              (sc/ha):</label>
+            <input type="number" step="0.1" min="0.1" id="cropProdutividade" placeholder="Ex: 68.5" required
+              class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Data de Plantio:</label>
+          <input type="date" id="cropDataPlantio" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="fecharModal('modalAddCrop')"
+            class="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-sm">
+            Cancelar
+          </button>
+          <button type="submit"
+            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition text-sm font-semibold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-plus"></i> Cadastrar Cultura
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Cadastrar Novo Talhão com Desenho no Mapa ou GeoJSON -->
+  <div id="modalAddTalhao"
+    class="modal fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-center justify-center p-3 sm:p-4 overflow-y-auto"
+    style="display: none;">
+    <div
+      class="modal-content bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 w-full max-w-lg shadow-2xl transition-colors my-auto">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Gestão
+            Territorial & Delimitação</span>
+          <h3 class="text-lg font-bold font-heading text-emerald-950 dark:text-emerald-400 flex items-center gap-2">
+            <i class="fa-solid fa-draw-polygon text-emerald-600"></i> Cadastrar Talhão com Polígono
+          </h3>
+        </div>
+        <button type="button" onclick="fecharModal('modalAddTalhao')" class="text-slate-400 hover:text-red-500 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
       </div>
 
-    </section>
+      <form id="formAddTalhao" onsubmit="handleCreateTalhao(event)" class="space-y-3.5">
+        <input type="hidden" id="talhaoPropertyId" />
+        <input type="hidden" id="talhaoGeometriaJson" />
 
-  </main>
+        <!-- Propriedade Selecionada -->
+        <div
+          class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+          <span class="text-slate-400 block text-[10px] uppercase font-bold">Fazenda Vinculada:</span>
+          <span id="talhaoPropriedadeNomeLabel" class="font-bold text-emerald-800 dark:text-emerald-300">--</span>
+        </div>
 
-  <!-- Footer -->
-  <footer class="footer">
-    <div class="footer-container">
-      <p>🌱 <strong>Clima Safra</strong> — Gestão Agroclimática Inteligente &copy; 2026. Todos os direitos reservados.</p>
+        <!-- Nome do Talhão -->
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Identificação / Nome do
+            Talhão:</label>
+          <input type="text" id="talhaoNome" placeholder="Ex: Talhão 01 - Pivô Central" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+        </div>
+
+        <!-- Seção de Delimitação Territorial (Desenho ou GeoJSON) -->
+        <div
+          class="p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+              <i class="fa-solid fa-map-location-dot text-emerald-600"></i> Polígono Georreferenciado
+            </span>
+            <span id="talhaoGeomBadge"
+              class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+              Pendente
+            </span>
+          </div>
+
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+            Delimite a área desenhando os vértices diretamente no mapa ou importe um arquivo GeoJSON padrão.
+          </p>
+
+          <div class="grid grid-cols-2 gap-2">
+            <!-- Botão Desenhar no Mapa -->
+            <button type="button" onclick="iniciarDesenhoTalhaoNoMapa()"
+              class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs">
+              <i class="fa-solid fa-pen-ruler"></i> Desenhar no Mapa
+            </button>
+
+            <!-- Botão Importar GeoJSON -->
+            <label
+              class="cursor-pointer py-2.5 px-3 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition text-center shadow-xs">
+              <i class="fa-solid fa-file-arrow-up text-emerald-600"></i> Importar GeoJSON
+              <input type="file" id="inputFileGeoJSON" accept=".geojson,.json" class="hidden"
+                onchange="handleImportGeoJSON(event)" />
+            </label>
+          </div>
+
+          <!-- Status do Polígono -->
+          <div id="talhaoGeomInfo" class="text-[11px] font-medium text-slate-600 dark:text-slate-400 italic">
+            Nenhum polígono capturado ainda.
+          </div>
+        </div>
+
+        <!-- Área e Textura -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Área (Hectares):</label>
+            <input type="number" step="0.01" min="0.01" id="talhaoArea" placeholder="Ex: 45.5" required
+              class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Textura do Solo:</label>
+            <select id="talhaoTexturaSolo" onchange="atualizarCadSugerida()"
+              class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm">
+              <option value="MEDIO">Médio (CAD 60 mm)</option>
+              <option value="ARGILOSO">Argiloso (CAD 90 mm)</option>
+              <option value="ARENOSO">Arenoso (CAD 35 mm)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- CAD Padrão -->
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Capacidade de Água no Solo
+            — CAD (mm):</label>
+          <input type="number" step="0.1" min="1" id="talhaoCad" value="60.0" required
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm font-semibold" />
+          <span class="text-[10px] text-slate-400 mt-0.5 block">Usado no balanço sequencial Thornthwaite-Mather.</span>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="fecharModal('modalAddTalhao')"
+            class="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-sm">
+            Cancelar
+          </button>
+          <button type="submit" id="btnSubmitTalhao"
+            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition text-sm font-semibold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-floppy-disk"></i> Salvar Talhão
+          </button>
+        </div>
+      </form>
     </div>
-  </footer>
+  </div>
 
-  <!-- Leaflet JS (OpenStreetMap) -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  
-  <!-- Aplicação Front-end -->
-  <script src="app.js"></script>
+  <!-- Modal: Relatório Diário Agroclimático Completo -->
+  <div id="modalDailyReport"
+    class="modal fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-3 sm:p-6 overflow-y-auto"
+    style="display: none;">
+    <div
+      class="modal-content bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-5xl shadow-2xl transition-colors my-auto overflow-hidden flex flex-col max-h-[92vh]">
+
+      <!-- Header Executivo -->
+      <div
+        class="p-5 sm:p-6 bg-gradient-to-r from-emerald-800 via-emerald-900 to-slate-900 text-white flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <div class="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+            <i class="fa-solid fa-cloud-sun-rain"></i> Boletim Agroclimático Diário Consolidado
+          </div>
+          <h2 id="reportPropNome" class="text-xl sm:text-2xl font-black font-heading tracking-tight mt-1 text-white">
+            Carregando fazenda...</h2>
+          <p class="text-xs text-emerald-200/80 mt-1 flex flex-wrap items-center gap-2">
+            <span><i class="fa-solid fa-location-dot"></i> <span id="reportPropLocal">--</span></span>
+            <span>•</span>
+            <span><i class="fa-solid fa-vector-square"></i> <span id="reportPropArea">-- ha</span></span>
+            <span>•</span>
+            <span>Emissão: <strong id="reportDataEmissao" class="text-white">--</strong></span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Botão Enviar por E-mail -->
+          <button type="button" onclick="abrirModalConfirmacaoEmail()"
+            class="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-md hover:shadow-lg flex items-center gap-2">
+            <i class="fa-solid fa-envelope"></i> Enviar por E-mail
+          </button>
+
+          <!-- Botão Imprimir / Salvar PDF -->
+          <button type="button" onclick="window.print()"
+            class="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition border border-white/20 flex items-center gap-1.5"
+            title="Imprimir ou Salvar PDF">
+            <i class="fa-solid fa-print"></i> Imprimir
+          </button>
+
+          <!-- Fechar -->
+          <button type="button" onclick="fecharModal('modalDailyReport')"
+            class="p-2 text-white/70 hover:text-white rounded-lg transition text-xl ml-1" title="Fechar">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Conteúdo do Relatório -->
+      <div
+        class="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100"
+        id="reportScrollArea">
+
+        <!-- Loading State -->
+        <div id="reportLoading" class="py-20 text-center">
+          <i class="fa-solid fa-circle-notch fa-spin text-4xl text-emerald-600 mb-3"></i>
+          <p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Processando modelos agrometeorológicos...
+          </p>
+          <p class="text-xs text-slate-400 mt-1">Calculando balanço hídrico Thornthwaite-Mather, janelas de pulverização
+            e riscos fenológicos.</p>
+        </div>
+
+        <!-- Dados Carregados -->
+        <div id="reportBody" class="space-y-6 hidden">
+
+          <!-- 1. Alertas Meteorológicos e Operacionais -->
+          <div>
+            <h3
+              class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5 flex items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Alertas Prioritários do Dia
+            </h3>
+            <div id="reportAlertasContainer" class="space-y-2">
+              <!-- Injetado dinamicamente -->
+            </div>
+          </div>
+
+          <!-- 2. KPIs de Hoje -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Temperaturas Hoje</span>
+              <div class="flex items-baseline gap-1.5 mt-1">
+                <span class="text-xl sm:text-2xl font-black text-blue-600" id="kpiTempMin">--°C</span>
+                <span class="text-slate-400 text-sm">/</span>
+                <span class="text-xl sm:text-2xl font-black text-red-600" id="kpiTempMax">--°C</span>
+              </div>
+              <span class="text-[11px] text-slate-400 mt-1 block">Mínima & Máxima</span>
+            </div>
+
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Precipitação
+                Prevista</span>
+              <div class="text-xl sm:text-2xl font-black text-sky-600 mt-1" id="kpiChuva">-- mm</div>
+              <span class="text-[11px] text-slate-400 mt-1 block">Acumulado em 24h</span>
+            </div>
+
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Evapotranspiração
+                (ET₀)</span>
+              <div class="text-xl sm:text-2xl font-black text-amber-600 mt-1" id="kpiEto">-- mm</div>
+              <span class="text-[11px] text-slate-400 mt-1 block">Demanda da atmosfera</span>
+            </div>
+
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Saldo Hídrico (P -
+                ET₀)</span>
+              <div class="text-xl sm:text-2xl font-black mt-1" id="kpiSaldo">-- mm</div>
+              <span class="text-[11px] text-slate-400 mt-1 block" id="kpiSaldoDesc">Ganho / Perda no solo</span>
+            </div>
+          </div>
+
+          <!-- 3. Gráficos Agroclimáticos -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+            <!-- Gráfico 1: Previsão Semanal -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+              <div class="flex justify-between items-center mb-3">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-column text-emerald-600"></i> Previsão Agroclimática Semanal
+                  </h4>
+                  <p class="text-[11px] text-slate-400">Precipitação prevista (mm) e Temperaturas Mín/Máx (°C)</p>
+                </div>
+              </div>
+              <div class="relative h-64 w-full">
+                <canvas id="chartPrevisaoSemanal"></canvas>
+              </div>
+            </div>
+
+            <!-- Gráfico 2: Balanço Hídrico do Solo -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+              <div class="flex justify-between items-center mb-3">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <i class="fa-solid fa-droplet text-sky-600"></i> Umidade do Solo por Talhão
+                  </h4>
+                  <p class="text-[11px] text-slate-400">Armazenamento Hídrico (ARM mm) vs Limite CAD</p>
+                </div>
+                <select id="selectTalhaoGrafico" onchange="atualizarGraficoBalanco()"
+                  class="text-xs border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 rounded-lg p-1.5 outline-none font-semibold text-slate-700 dark:text-slate-200">
+                </select>
+                <span id="reportPrintTalhaoNome" class="hidden text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200"></span>
+              </div>
+              <div class="relative h-64 w-full">
+                <canvas id="chartBalancoSolo"></canvas>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- 4. Janelas de Pulverização das Próximas 12h -->
+          <div
+            class="report-section bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                  <i class="fa-solid fa-spray-can text-emerald-600"></i> Janelas de Pulverização Agrícola (Próximas 12h)
+                </h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  Condições ideais: Delta T entre 2°C e 8°C, vento &lt; 10 km/h e ausência de precipitação.
+                </p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
+                    <th class="py-2.5 px-3">Horário</th>
+                    <th class="py-2.5 px-3">Condição</th>
+                    <th class="py-2.5 px-3">Temperatura</th>
+                    <th class="py-2.5 px-3">Umidade</th>
+                    <th class="py-2.5 px-3">Vento</th>
+                    <th class="py-2.5 px-3">Delta T (ΔT)</th>
+                    <th class="py-2.5 px-3">Diagnóstico Técnico</th>
+                  </tr>
+                </thead>
+                <tbody id="tablePulverizacaoCorpo"
+                  class="divide-y divide-slate-100 dark:divide-slate-800/60 font-medium">
+                  <!-- Linhas preenchidas via JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 5. Talhões e Situação das Culturas -->
+          <div
+            class="report-section bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+            <h4 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-seedling text-emerald-600"></i> Monitoramento Fenológico & Hídrico dos Talhões
+            </h4>
+            <div id="reportTalhoesCards" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <!-- Cards dinâmicos -->
+            </div>
+          </div>
+
+          <!-- Rodapé Formal de Impressão -->
+          <div id="reportPrintFooter" class="hidden pt-4 border-t border-slate-300 text-slate-500">
+            <div class="flex justify-between items-center text-[10px]">
+              <span class="font-bold text-emerald-800">🌱 ClimaSafra • Inteligência Agroclimática & Gestão Territorial</span>
+              <span id="reportPrintRodapeInfo">Documento emitido para fins de monitoramento agronômico e operacional</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal Secundário: Confirmação de Envio por E-mail -->
+  <div id="modalSendReportEmail"
+    class="modal fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-center justify-center p-4"
+    style="display: none;">
+    <div
+      class="modal-content bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md shadow-2xl transition-colors">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-lg font-bold font-heading text-emerald-900 dark:text-emerald-400 flex items-center gap-2">
+          <i class="fa-solid fa-paper-plane text-emerald-600"></i> Enviar Boletim por E-mail
+        </h3>
+        <button type="button" onclick="fecharModal('modalSendReportEmail')"
+          class="text-slate-400 hover:text-red-500 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+        O boletim diário consolidado com todos os alertas, previsões e janelas operacionais será enviado em formato
+        executivo diagramado.
+      </p>
+      <form id="formSendDailyEmail" onsubmit="confirmarEnvioEmail(event)" class="space-y-4">
+        <input type="hidden" id="emailReportPropertyId" />
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">E-mail de Destino:</label>
+          <input type="email" id="inputDestinatarioEmail" required placeholder="exemplo@fazenda.com.br"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
+          <span class="text-[11px] text-slate-400 mt-1 block">Você pode enviar para si mesmo ou para o agrônomo
+            responsável.</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="fecharModal('modalSendReportEmail')"
+            class="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-sm">
+            Cancelar
+          </button>
+          <button type="submit" id="btnConfirmSendEmail"
+            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition text-sm font-semibold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-envelope"></i> Disparar E-mail
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Painel Técnico de Acompanhamento Fenológico & Gráficos Hídricos (15d passados + 7d futuros) -->
+  <div id="modalTechnicalPanel"
+    class="modal fixed inset-0 z-50 bg-black/60 backdrop-blur-sm items-center justify-center p-3 sm:p-4 overflow-y-auto"
+    style="display: none;">
+    <div
+      class="modal-content bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 w-full max-w-4xl shadow-2xl transition-colors my-auto max-h-[92vh] overflow-y-auto">
+
+      <!-- Topo com Título e Fechar -->
+      <div class="flex justify-between items-start pb-4 border-b border-slate-200 dark:border-slate-800 mb-4">
+        <div class="flex items-center gap-3">
+          <div
+            class="w-12 h-12 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-400 rounded-2xl flex items-center justify-center text-2xl shadow-inner shrink-0">
+            🌾
+          </div>
+          <div>
+            <span
+              class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Acompanhamento
+              Técnico • Agrônomo & Produtor</span>
+            <h3 class="text-xl font-extrabold font-heading text-emerald-950 dark:text-emerald-400">
+              Visualização Fenológica & Dinâmica Hídrica
+            </h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Escala fenológica via Graus-Dia Acumulados (GDA) e curva temporal do solo (15 dias históricos + 7 dias
+              previsão)
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="fecharModal('modalTechnicalPanel')"
+          class="text-slate-400 hover:text-red-500 text-xl p-1 transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Barra Superior de Seleção (Fazenda & Talhão/Cultura) -->
+      <div
+        class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+            <i class="fa-solid fa-mountain-sun text-emerald-600"></i> Propriedade Selecionada:
+          </label>
+          <select id="selectTechPropriedade" onchange="onSelectTechPropriedadeChange()"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-xs font-semibold">
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+            <i class="fa-solid fa-seedling text-emerald-600"></i> Cultura / Talhão em Análise:
+          </label>
+          <select id="selectTechTalhaoCultura" onchange="onSelectTechTalhaoCulturaChange()"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-xs font-semibold">
+          </select>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="techPanelLoading" class="py-12 text-center text-slate-400 space-y-3">
+        <i class="fa-solid fa-circle-notch fa-spin text-3xl text-emerald-600"></i>
+        <p class="text-sm font-medium">Carregando dados fenológicos e séries temporais de 22 dias...</p>
+      </div>
+
+      <!-- Conteúdo Principal do Painel Técnico -->
+      <div id="techPanelBody" class="space-y-6 hidden">
+
+        <!-- 1. BARRA DE PROGRESSO FENOLÓGICO & CALENDÁRIO GDA -->
+        <div
+          class="p-5 rounded-2xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h4 id="techCulturaTitulo"
+                  class="font-black text-base sm:text-lg text-emerald-950 dark:text-emerald-300">
+                  🌱 Soja — Estádio R1 (Início da Floração)
+                </h4>
+                <span id="techBadgeFaseCritica"
+                  class="hidden text-[10px] font-black px-2.5 py-0.5 rounded-full bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800">
+                  ⚠️ FASE CRÍTICA DE DÉFICIT
+                </span>
+              </div>
+              <p id="techCulturaSubtitulo" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Plantio em 15/10/2026 • 45 dias decorridos • Base Térmica Tb: 10°C
+              </p>
+            </div>
+
+            <div class="text-right">
+              <span class="text-[10px] uppercase font-bold text-slate-400 block">Progresso do Ciclo:</span>
+              <span id="techProgressoPercentual"
+                class="text-lg font-black text-emerald-600 dark:text-emerald-400">48.5%</span>
+            </div>
+          </div>
+
+          <!-- Stepper Visual de Estádios Fenológicos (VE ➔ V4 ➔ R1 ➔ R5 ➔ Colheita) -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-timeline text-emerald-600"></i> Escala Fenológica & Previsão de Marcos:
+              </span>
+              <span id="techPrevisaoColheitaBadge"
+                class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                Colheita estimada em: --
+              </span>
+            </div>
+
+            <!-- Stepper Horizontal -->
+            <div id="techStepperContainer"
+              class="p-4 bg-slate-50 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+              <!-- Renderizado dinamicamente via JS -->
+            </div>
+          </div>
+
+          <!-- Grade de KPIs Térmicos / GDA -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span class="text-[10px] font-bold text-slate-400 uppercase">GDA Acumulado:</span>
+              <div id="kpiGdaAcumulado"
+                class="text-base sm:text-lg font-black text-slate-800 dark:text-slate-100 mt-0.5">--</div>
+              <span id="kpiGdaTotal" class="text-[10px] text-slate-400">de -- °C.dia total</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span class="text-[10px] font-bold text-slate-400 uppercase">Próximo Estádio:</span>
+              <div id="kpiProximoEstadio"
+                class="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5">--</div>
+              <span id="kpiDiasParaProximo" class="text-[10px] text-slate-400">em ~-- dias</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span class="text-[10px] font-bold text-slate-400 uppercase">Estimativa Colheita:</span>
+              <div id="kpiDiasColheita"
+                class="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">--</div>
+              <span id="kpiDataColheita" class="text-[10px] text-slate-400">Data estimada: --</span>
+            </div>
+
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+              <span class="text-[10px] font-bold text-slate-400 uppercase">Acúmulo Térmico Médio:</span>
+              <div id="kpiGdaDiarioMedio" class="text-base sm:text-lg font-black text-sky-600 dark:text-sky-400 mt-0.5">
+                --</div>
+              <span class="text-[10px] text-slate-400">°C.dia por dia</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 2. GRÁFICO DE LINHA (CHART.JS) — 15 DIAS PASSADOS + 7 DIAS FUTUROS -->
+        <div
+          class="p-5 rounded-2xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+            <div>
+              <h4 class="font-black text-sm sm:text-base text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <i class="fa-solid fa-chart-area text-emerald-600"></i> Dinâmica Hídrica do Solo & Demanda Evaporativa
+                (22 Dias)
+              </h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Precipitação (Chuva) vs. Evapotranspiração (ET₀) e nível de armazenamento hídrico no solo (ARM)
+              </p>
+            </div>
+
+            <!-- Tags Indicadoras de Período -->
+            <div class="flex items-center gap-1.5 text-[10px] font-bold">
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                ⏪ Últimos 15 Dias (Histórico)
+              </span>
+              <span
+                class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+                📍 Hoje
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300">
+                ⏩ Próximos 7 Dias (Previsão)
+              </span>
+            </div>
+          </div>
+
+          <!-- Canvas do Gráfico -->
+          <div class="relative h-72 sm:h-80 w-full">
+            <canvas id="chartTemporal15d7d"></canvas>
+          </div>
+
+          <!-- Resumo Agronômico & Recomendação Técnica -->
+          <div id="techRecomendacaoBox"
+            class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs flex items-start gap-3 mt-2">
+            <div id="techRecomendacaoIcon"
+              class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center shrink-0 text-base mt-0.5">
+              <i class="fa-solid fa-leaf"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div id="techRecomendacaoTitulo" class="font-bold text-slate-800 dark:text-slate-100">Balanço Hídrico
+                Estável</div>
+              <p id="techRecomendacaoTexto"
+                class="text-slate-600 dark:text-slate-300 text-[11px] mt-0.5 leading-relaxed">
+                Carregando diagnóstico agronômico...
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Leaflet.draw JS & Turf.js para polígonos e cálculo de áreas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+
+  <!-- Lógica da Aplicação -->
+  <script>
+    const API_URL = 'http://localhost:3333/v1';
+
+    // Estado da Aplicação
+    const appState = {
+      map: null,
+      markerPin: null,
+      propertyMarkersLayer: null,
+      fieldPolygonsLayer: null,
+      drawnItems: null,
+      activeDrawer: null,
+      isDrawingField: false,
+      activeDrawingPropertyId: null,
+      properties: [],
+      fieldsWaterStatus: {}
+    };
+
+    // Toasts
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const isSuccess = type === 'success';
+      const isError = type === 'error';
+
+      toast.className = `pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 transform translate-x-10 opacity-0 ${isSuccess ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800' :
+          isError ? 'bg-red-50 dark:bg-red-950 text-red-800 dark:text-red-200 border-red-300 dark:border-red-800' :
+            'bg-slate-800 text-white border-slate-700'
+        }`;
+
+      const icon = isSuccess ? 'fa-circle-check text-emerald-500' : isError ? 'fa-circle-exclamation text-red-500' : 'fa-circle-info text-blue-400';
+      toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.remove('translate-x-10', 'opacity-0');
+      }, 10);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-x-10');
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // Gerenciador de Tema
+    function updateThemeIcon() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('themeIcon');
+      if (icon) {
+        icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('clima_safra_theme', isDark ? 'dark' : 'light');
+      updateThemeIcon();
+      showToast(isDark ? 'Modo Noturno ativado 🌙' : 'Modo Claro ativado ☀️', 'info');
+
+      // Se o modal do Painel Técnico estiver aberto, recarrega o gráfico para atualizar cores
+      const techModal = document.getElementById('modalTechnicalPanel');
+      if (techModal && techModal.style.display === 'flex') {
+        carregarDadosPainelTecnico();
+      }
+    }
+
+    // Modal Helpers
+    function abrirModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) {
+        modal.style.display = 'flex';
+      }
+    }
+
+    function fecharModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) {
+        modal.style.display = 'none';
+      }
+    }
+
+    function abrirModalEditarPropriedade(id) {
+      const prop = appState.properties.find(p => p.id === id);
+      if (!prop) return;
+      document.getElementById('editPropertyId').value = prop.id;
+      document.getElementById('editPropertyName').value = prop.nome;
+      document.getElementById('editPropertyArea').value = prop.areaHectares;
+      document.getElementById('editPropertyCity').value = prop.cidade;
+      document.getElementById('editPropertyState').value = prop.estado;
+      abrirModal('modalEditProperty');
+    }
+
+    function abrirModalNovaCultura(propertyId) {
+      document.getElementById('cropPropertyId').value = propertyId;
+      const form = document.getElementById('formAddCrop');
+      if (form) form.reset();
+      abrirModal('modalAddCrop');
+    }
+
+    function abrirModalNovoTalhao(propertyId, propertyName) {
+      document.getElementById('talhaoPropertyId').value = propertyId;
+      document.getElementById('talhaoPropriedadeNomeLabel').textContent = propertyName;
+      const form = document.getElementById('formAddTalhao');
+      if (form) form.reset();
+      document.getElementById('talhaoGeometriaJson').value = '';
+      document.getElementById('talhaoArea').value = '';
+
+      const badge = document.getElementById('talhaoGeomBadge');
+      if (badge) {
+        badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+        badge.textContent = 'Pendente';
+      }
+      const info = document.getElementById('talhaoGeomInfo');
+      if (info) {
+        info.textContent = 'Nenhum polígono capturado ainda.';
+      }
+      atualizarCadSugerida();
+      if (appState.drawnItems) {
+        appState.drawnItems.clearLayers();
+      }
+      abrirModal('modalAddTalhao');
+    }
+
+    // Inicialização do Mapa Leaflet
+    function initMap() {
+      const mapEl = document.getElementById('map');
+      if (!mapEl || appState.map) return;
+
+      // Inicia centrado no Brasil
+      appState.map = L.map('map').setView([-15.7801, -47.9292], 4);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(appState.map);
+
+      appState.propertyMarkersLayer = L.layerGroup().addTo(appState.map);
+      appState.fieldPolygonsLayer = L.layerGroup().addTo(appState.map);
+      appState.drawnItems = new L.FeatureGroup().addTo(appState.map);
+
+      // Clique no mapa para capturar coordenadas (apenas quando não estiver desenhando talhão)
+      appState.map.on('click', (e) => {
+        if (appState.isDrawingField) return;
+        const { lat, lng } = e.latlng;
+        setCoordinates(lat, lng);
+      });
+
+      // Escuta a criação de novo polígono via Leaflet.draw
+      appState.map.on(L.Draw.Event.CREATED, (e) => {
+        finalizarDesenhoTalhao(e.layer);
+      });
+    }
+
+    function setCoordinates(lat, lng) {
+      document.getElementById('propLat').value = lat.toFixed(6);
+      document.getElementById('propLong').value = lng.toFixed(6);
+
+      const label = document.getElementById('mapCoordsLabel');
+      if (label) {
+        label.innerHTML = `<i class="fa-solid fa-location-dot text-emerald-500"></i> ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      }
+
+      if (appState.markerPin) {
+        appState.markerPin.setLatLng([lat, lng]);
+      } else if (appState.map) {
+        appState.markerPin = L.marker([lat, lng]).addTo(appState.map);
+      }
+    }
+
+    function centerMapBrazil() {
+      if (appState.map) {
+        appState.map.setView([-15.7801, -47.9292], 4);
+      }
+    }
+
+    function focarNoMapa(lat, lng, nome) {
+      if (!appState.map) return;
+      appState.map.setView([lat, lng], 13);
+      L.popup()
+        .setLatLng([lat, lng])
+        .setContent(`<strong>🌱 ${nome}</strong>`)
+        .openOn(appState.map);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function getUserLocation() {
+      if (!navigator.geolocation) {
+        showToast('Geolocalização não suportada pelo navegador.', 'error');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          setCoordinates(latitude, longitude);
+          if (appState.map) {
+            appState.map.setView([latitude, longitude], 12);
+          }
+          showToast('Coordenadas GPS capturadas! 📍', 'success');
+        },
+        () => showToast('Não foi possível obter sua localização GPS.', 'error')
+      );
+    }
+
+    function updateMapMarkers(properties) {
+      if (!appState.propertyMarkersLayer) return;
+      appState.propertyMarkersLayer.clearLayers();
+      if (appState.fieldPolygonsLayer) {
+        appState.fieldPolygonsLayer.clearLayers();
+      }
+
+      const token = localStorage.getItem('token');
+
+      properties.forEach(p => {
+        if (p.latitude && p.longitude) {
+          const marker = L.marker([p.latitude, p.longitude]).addTo(appState.propertyMarkersLayer);
+          const talhoesCount = Array.isArray(p.talhoes) ? p.talhoes.length : 0;
+          const culturasCount = Array.isArray(p.culturas) ? p.culturas.length : 0;
+          marker.bindPopup(`
+            <div style="font-family: sans-serif; line-height: 1.4;">
+              <strong style="color: #047857; font-size: 1rem;">🌱 ${p.nome}</strong><br>
+              <span style="font-size: 0.8rem; color: #64748b;">📍 ${p.cidade} - ${p.estado}</span><br>
+              <span style="font-size: 0.8rem;">Área Total: <strong>${p.areaHectares} ha</strong></span><br>
+              <span style="font-size: 0.8rem;">Talhões: <strong>${talhoesCount} cadastrado(s)</strong></span><br>
+              <span style="font-size: 0.8rem;">Culturas: <strong>${culturasCount} ativa(s)</strong></span>
+            </div>
+          `);
+        }
+
+        // Renderizar polígonos dos talhões no mapa com status hídrico
+        if (Array.isArray(p.talhoes) && appState.fieldPolygonsLayer) {
+          p.talhoes.forEach(t => {
+            if (!t.geometriaJson) return;
+
+            try {
+              const geom = JSON.parse(t.geometriaJson);
+
+              const polyLayer = L.geoJSON(geom, {
+                style: {
+                  color: '#059669',
+                  fillColor: '#10b981',
+                  fillOpacity: 0.45,
+                  weight: 2.5
+                }
+              }).addTo(appState.fieldPolygonsLayer);
+
+              const updatePolygonStyleAndPopup = (wbData) => {
+                let status = 'NORMAL';
+                let pctAgua = 100;
+                let arm = t.cadPadrao;
+                let cad = t.cadPadrao;
+
+                if (wbData && wbData.balancoHistoricoEPrevisao && wbData.balancoHistoricoEPrevisao.length > 0) {
+                  const hoje = wbData.balancoHistoricoEPrevisao[0];
+                  status = hoje.statusEstresse;
+                  pctAgua = hoje.porcentagemAguaDisponivel;
+                  arm = hoje.armazenamento;
+                  cad = hoje.capacidadeArmazenamento;
+                }
+
+                let strokeColor = '#059669';
+                let fillColor = '#10b981';
+                let badgeBg = '#d1fae5';
+                let badgeText = '#065f46';
+                let statusLabel = 'Normal (>55% CAD)';
+
+                if (status === 'ATENCAO') {
+                  strokeColor = '#d97706';
+                  fillColor = '#f59e0b';
+                  badgeBg = '#fef3c7';
+                  badgeText = '#92400e';
+                  statusLabel = 'Atenção (35-55% CAD)';
+                } else if (status === 'CRITICO') {
+                  strokeColor = '#dc2626';
+                  fillColor = '#ef4444';
+                  badgeBg = '#fee2e2';
+                  badgeText = '#991b1b';
+                  statusLabel = 'Crítico (<35% CAD)';
+                }
+
+                polyLayer.setStyle({
+                  color: strokeColor,
+                  fillColor: fillColor,
+                  fillOpacity: 0.45,
+                  weight: 2.5
+                });
+
+                const culturaNome = t.culturas && t.culturas[0] ? `${t.culturas[0].tipo} (${t.culturas[0].estadioAtual})` : 'Sem cultura associada';
+
+                polyLayer.bindTooltip(`<strong>🌱 ${t.nome}</strong> (${t.areaHectares} ha)<br>Status: <strong>${statusLabel}</strong>`, {
+                  sticky: true,
+                  direction: 'top'
+                });
+
+                polyLayer.bindPopup(`
+                  <div style="font-family: sans-serif; line-height: 1.45; min-width: 210px;">
+                    <div style="font-size: 15px; font-weight: bold; color: ${strokeColor}; margin-bottom: 2px;">
+                      🌱 ${t.nome}
+                    </div>
+                    <div style="font-size: 11px; color: #64748b; margin-bottom: 6px;">
+                      Fazenda <strong>${p.nome}</strong> (${p.cidade} - ${p.estado})
+                    </div>
+                    <div style="display: flex; gap: 4px; margin-bottom: 8px;">
+                      <span style="background: ${badgeBg}; color: ${badgeText}; font-weight: bold; font-size: 10px; padding: 2px 6px; border-radius: 4px;">
+                        ${statusLabel}
+                      </span>
+                    </div>
+                    <div style="font-size: 12px; color: #334155; margin-bottom: 3px;">
+                      Área: <strong>${t.areaHectares} ha</strong> | Solo: <strong>${t.texturaSolo}</strong>
+                    </div>
+                    <div style="font-size: 12px; color: #334155; margin-bottom: 3px;">
+                      CAD: <strong>${cad} mm</strong> | Armazenado: <strong>${arm} mm (${pctAgua}%)</strong>
+                    </div>
+                    <div style="font-size: 11px; color: #475569; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1;">
+                      Cultura: <strong>${culturaNome}</strong>
+                    </div>
+                  </div>
+                `);
+              };
+
+              polyLayer.bindTooltip(`🌱 ${t.nome} (${t.areaHectares} ha) - Calculando status...`, { sticky: true });
+
+              if (appState.fieldsWaterStatus[t.id]) {
+                updatePolygonStyleAndPopup(appState.fieldsWaterStatus[t.id]);
+              } else if (token) {
+                fetch(`${API_URL}/fields/${t.id}/water-balance`, {
+                  headers: { 'Authorization': `Bearer ${token}` }
+                })
+                  .then(res => res.ok ? res.json() : null)
+                  .then(wbData => {
+                    if (wbData) {
+                      appState.fieldsWaterStatus[t.id] = wbData;
+                      updatePolygonStyleAndPopup(wbData);
+                    } else {
+                      updatePolygonStyleAndPopup(null);
+                    }
+                  })
+                  .catch(err => {
+                    console.warn(`[Mapa] Erro ao carregar balanço hídrico do talhão ${t.id}:`, err);
+                    updatePolygonStyleAndPopup(null);
+                  });
+              }
+
+            } catch (e) {
+              console.warn(`[Mapa] Geometria inválida no talhão ${t.id}:`, e);
+            }
+          });
+        }
+      });
+    }
+
+    // Sessão do Usuário
+    function checkSession() {
+      try {
+        const token = localStorage.getItem('token');
+        const userRaw = localStorage.getItem('user');
+        const user = userRaw ? JSON.parse(userRaw) : {};
+
+        if (token && user.nome) {
+          document.getElementById('authSection').classList.add('hidden');
+          document.getElementById('mainDashboard').classList.remove('hidden');
+          document.getElementById('userBadge').classList.remove('hidden');
+          document.getElementById('userName').textContent = user.nome;
+          setTimeout(() => {
+            initMap();
+            loadProperties();
+          }, 100);
+        } else {
+          document.getElementById('authSection').classList.remove('hidden');
+          document.getElementById('mainDashboard').classList.add('hidden');
+          document.getElementById('userBadge').classList.add('hidden');
+        }
+      } catch (err) {
+        console.error('[Sessão] Erro ao recuperar dados:', err);
+      }
+    }
+
+    function preencherDemo(email = 'carlos@fazenda.com.br', senha = '123456') {
+      const emailEl = document.getElementById('email');
+      const senhaEl = document.getElementById('senha');
+      if (emailEl) emailEl.value = email;
+      if (senhaEl) senhaEl.value = senha;
+      showToast('Credenciais de teste preenchidas! Clique em Entrar.', 'info');
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const senha = document.getElementById('senha').value.trim();
+      const msg = document.getElementById('authMessage');
+      const btn = document.getElementById('btnLoginSubmit');
+
+      try {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Entrando...';
+
+        const res = await fetch(`${API_URL}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, senha })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.error || 'Credenciais inválidas');
+        }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.usuario));
+        showToast('Login realizado com sucesso! 🌱', 'success');
+        checkSession();
+      } catch (err) {
+        msg.className = 'mt-4 text-sm text-center font-medium text-red-600 dark:text-red-400';
+        msg.textContent = err.message;
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Entrar na Plataforma</span> <i class="fa-solid fa-arrow-right"></i>';
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.reload();
+    }
+
+    // Carregar Lista de Propriedades e Culturas
+    async function loadProperties() {
+      const token = localStorage.getItem('token');
+      const container = document.getElementById('propertiesList');
+      const statCount = document.getElementById('statPropCount');
+      const statArea = document.getElementById('statAreaTotal');
+
+      try {
+        const res = await fetch(`${API_URL}/properties`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.error || 'Falha ao buscar propriedades');
+        }
+
+        const list = Array.isArray(data) ? data : [];
+        appState.properties = list;
+
+        // Atualiza estatísticas
+        statCount.textContent = list.length;
+        const totalArea = list.reduce((acc, p) => acc + (p.areaHectares || 0), 0);
+        statArea.textContent = `${totalArea.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ha`;
+
+        // Atualiza marcadores no mapa
+        updateMapMarkers(list);
+
+        if (list.length === 0) {
+          container.innerHTML = '<p class="text-slate-400 text-sm md:col-span-2">Nenhuma fazenda cadastrada. Use o formulário acima para adicionar a primeira.</p>';
+          return;
+        }
+
+        container.innerHTML = list.map(p => {
+          const culturas = Array.isArray(p.culturas) ? p.culturas : [];
+          const culturasCount = culturas.length;
+          const talhoes = Array.isArray(p.talhoes) ? p.talhoes : [];
+          const talhoesCount = talhoes.length;
+          const escapedNome = (p.nome || '').replace(/'/g, "\\'");
+
+          let talhoesHtml = '';
+          if (talhoesCount > 0) {
+            talhoesHtml = `
+              <ul class="space-y-2 mt-2">
+                ${talhoes.map(t => {
+              const hasGeom = Boolean(t.geometriaJson);
+              const ws = appState.fieldsWaterStatus[t.id];
+              let statusBadge = '';
+              if (ws && ws.balancoHistoricoEPrevisao && ws.balancoHistoricoEPrevisao.length > 0) {
+                const st = ws.balancoHistoricoEPrevisao[0].statusEstresse;
+                if (st === 'NORMAL') {
+                  statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">🟢 Normal</span>`;
+                } else if (st === 'ATENCAO') {
+                  statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">🟡 Atenção</span>`;
+                } else {
+                  statusBadge = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">🔴 Crítico</span>`;
+                }
+              }
+
+              return `
+                    <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+                      <div class="flex-1 min-w-0 mr-2">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="font-bold text-slate-800 dark:text-slate-100 truncate">📍 ${t.nome}</span>
+                          <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-[11px]">${t.areaHectares} ha</span>
+                          ${statusBadge}
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Solo: ${t.texturaSolo} (CAD ${t.cadPadrao} mm)
+                          ${hasGeom ? ' • <span class="text-emerald-600 dark:text-emerald-400 font-semibold"><i class="fa-solid fa-draw-polygon"></i> Polígono ativo</span>' : ' • <span class="text-slate-400 italic">Sem polígono</span>'}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${hasGeom ? `
+                          <button onclick="focarTalhaoNoMapa('${t.id}')"
+                            class="px-2 py-1 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-800/80 hover:bg-emerald-50 dark:hover:bg-emerald-950 text-emerald-700 dark:text-emerald-300 rounded text-[11px] font-semibold transition flex items-center gap-1" title="Ver talhão no mapa">
+                            <i class="fa-solid fa-crosshairs text-[10px]"></i> Ver
+                          </button>
+                        ` : ''}
+                        <button onclick="excluirTalhao('${t.id}')"
+                          class="px-2 py-1 bg-white dark:bg-slate-800 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950 text-red-600 rounded text-[11px] transition" title="Excluir Talhão">
+                          <i class="fa-solid fa-trash text-[10px]"></i>
+                        </button>
+                      </div>
+                    </li>
+                  `;
+            }).join('')}
+              </ul>
+            `;
+          } else {
+            talhoesHtml = `<p class="text-xs text-slate-400 italic mt-1.5">Nenhum talhão delimitado. Use "+ Talhão" para desenhar no mapa ou importar GeoJSON.</p>`;
+          }
+
+          let culturasHtml = '';
+          if (culturasCount > 0) {
+            culturasHtml = `
+              <ul class="space-y-2 mt-2">
+                ${culturas.map(c => `
+                  <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+                    <div>
+                      <span class="font-bold text-slate-800 dark:text-slate-100">🌱 ${c.tipo}</span>
+                      <span class="ml-2 px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-semibold">${c.estadioAtual}</span>
+                      <span class="text-slate-500 dark:text-slate-400 ml-1">(${c.produtividadeEsperada} sc/ha)</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button onclick="abrirModalPainelTecnico('${p.id}', '${c.id}')"
+                        class="px-2 py-1 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-800/80 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 rounded text-[11px] font-semibold transition flex items-center gap-1" title="Acompanhamento Fenológico & GDA">
+                        <i class="fa-solid fa-microscope text-[10px]"></i> Fenologia
+                      </button>
+                      <button onclick="atualizarEstadioCultura('${c.id}', '${c.estadioAtual}')"
+                        class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 rounded text-slate-600 dark:text-slate-300 text-[11px] transition" title="Mudar Estádio">
+                        <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Estádio
+                      </button>
+                      <button onclick="excluirCultura('${c.id}')"
+                        class="px-2 py-1 bg-white dark:bg-slate-800 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950 text-red-600 rounded text-[11px] transition" title="Excluir Talhão">
+                        <i class="fa-solid fa-trash text-[10px]"></i>
+                      </button>
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>
+            `;
+          } else {
+            culturasHtml = `<p class="text-xs text-slate-400 italic mt-1.5">Nenhuma cultura cadastrada nesta fazenda.</p>`;
+          }
+
+          return `
+            <div class="border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 p-5 rounded-2xl hover:border-emerald-500 transition shadow-sm flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-start mb-2">
+                  <div>
+                    <h3 class="font-bold text-emerald-950 dark:text-emerald-400 text-base sm:text-lg">${p.nome}</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
+                      <i class="fa-solid fa-location-dot text-emerald-600"></i> ${p.cidade} - ${p.estado}
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold text-xs">
+                      ${p.areaHectares} ha
+                    </span>
+                    <button onclick="abrirModalEditarPropriedade('${p.id}')" class="p-1.5 text-slate-400 hover:text-emerald-600 transition" title="Editar Fazenda">
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button onclick="excluirPropriedade('${p.id}')" class="p-1.5 text-slate-400 hover:text-red-500 transition" title="Excluir Fazenda">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 my-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-xs">
+                  <div>
+                    <span class="text-slate-400 block text-[11px]">Coordenadas:</span>
+                    <span class="font-mono font-medium text-slate-700 dark:text-slate-200">${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}</span>
+                  </div>
+                  <div>
+                    <span class="text-slate-400 block text-[11px]">Talhões & Culturas:</span>
+                    <span class="font-semibold text-emerald-600 dark:text-emerald-400">${talhoesCount} talhão(ões) • ${culturasCount} cult.</span>
+                  </div>
+                </div>
+
+                <!-- Seção de Talhões com Botão Novo Talhão -->
+                <div class="mt-4 pt-3 border-t border-dashed border-slate-200 dark:border-slate-800">
+                  <div class="flex justify-between items-center mb-1.5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <i class="fa-solid fa-draw-polygon text-emerald-600"></i> Talhões Delimitados
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-bold">${talhoesCount}</span>
+                    </h4>
+                    <button onclick="abrirModalNovoTalhao('${p.id}', '${escapedNome}')"
+                      class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition flex items-center gap-1 shadow-xs">
+                      <i class="fa-solid fa-plus text-[10px]"></i> + Talhão
+                    </button>
+                  </div>
+                  ${talhoesHtml}
+                </div>
+
+                <!-- Seção de Culturas e Botão Nova Cultura -->
+                <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+                  <div class="flex justify-between items-center mb-1.5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                      <i class="fa-solid fa-wheat-awn text-emerald-600"></i> Culturas em Campo
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold">${culturasCount}</span>
+                    </h4>
+                    <button onclick="abrirModalNovaCultura('${p.id}')"
+                      class="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900 font-semibold text-xs transition flex items-center gap-1">
+                      <i class="fa-solid fa-plus text-[10px]"></i> + Cultura
+                    </button>
+                  </div>
+                  ${culturasHtml}
+                </div>
+
+                <!-- Painel: Janela de Aplicação (Próximas 24h) & Status de Tráfego -->
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div class="p-3.5 bg-slate-50 dark:bg-slate-900/90 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                    
+                    <!-- Topo do Painel de Pulverização -->
+                    <div class="flex items-center justify-between">
+                      <h4 class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                        <i class="fa-solid fa-spray-can text-emerald-600"></i> Janela de Aplicação (Próximas 24h)
+                      </h4>
+                      <span id="opSummaryBadge_${p.id}" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <i class="fa-solid fa-spinner fa-spin"></i>
+                      </span>
+                    </div>
+
+                    <!-- Timeline 24h formato semáforo -->
+                    <div>
+                      <div id="opTimeline_${p.id}" class="grid grid-cols-12 gap-1 mb-1.5">
+                        <!-- 24 blocos de semáforo gerados dinamicamente -->
+                        <div class="col-span-12 py-2 text-center text-xs text-slate-400">
+                          <i class="fa-solid fa-circle-notch fa-spin text-emerald-600"></i> Carregando janela de 24h...
+                        </div>
+                      </div>
+
+                      <!-- Legenda do Semáforo & Tooltip Info -->
+                      <div class="flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-200/60 dark:border-slate-800 pt-1.5">
+                        <div class="flex items-center gap-2">
+                          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span> Ideal</span>
+                          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Atenção</span>
+                          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500 inline-block"></span> Inadequado</span>
+                        </div>
+                        <span id="opHoverInfo_${p.id}" class="font-mono text-slate-500 dark:text-slate-300 truncate max-w-[150px] text-right">
+                          Passe o mouse na hora
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Card de Status de Tráfego de Colheitadeiras/Tratores -->
+                    <div id="opTrafficCard_${p.id}" class="p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-2.5 transition">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs bg-slate-100 dark:bg-slate-800 text-slate-400 mt-0.5 shrink-0">
+                        <i class="fa-solid fa-tractor"></i>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="font-bold text-[11px] text-slate-700 dark:text-slate-200">Tráfego de Maquinário: Avaliando...</div>
+                        <div class="text-[10px] text-slate-400 truncate">Consultando umidade e precipitação do solo...</div>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <button onclick="abrirModalPainelTecnico('${p.id}')"
+                  class="w-full py-2.5 px-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm hover:shadow">
+                  <i class="fa-solid fa-microscope"></i> Acompanhamento Técnico: Fenologia & Água (22d)
+                </button>
+                <button onclick="abrirModalRelatorioDiario('${p.id}')"
+                  class="w-full py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700">
+                  <i class="fa-solid fa-file-invoice"></i> Boletim Agroclimático & Envio
+                </button>
+                <button onclick="focarNoMapa(${p.latitude}, ${p.longitude}, '${p.nome.replace(/'/g, "\\'")}')"
+                  class="w-full py-2 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 transition flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-location-crosshairs text-emerald-600"></i> Visualizar no Mapa
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Dispara o carregamento das Janelas Operacionais de cada fazenda
+        list.forEach(p => carregarJanelasOperacionaisCard(p.id));
+      } catch (err) {
+        console.error('[Propriedades] Erro ao carregar:', err);
+        container.innerHTML = `<p class="text-red-500 text-sm">Erro ao carregar lista de fazendas: ${err.message}</p>`;
+      }
+    }
+
+    // Criar Nova Propriedade
+    async function handleCreateProperty(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const btn = document.getElementById('btnSubmitProp');
+
+      const payload = {
+        nome: document.getElementById('propNome').value.trim(),
+        latitude: parseFloat(document.getElementById('propLat').value),
+        longitude: parseFloat(document.getElementById('propLong').value),
+        areaHectares: parseFloat(document.getElementById('propArea').value),
+        cidade: document.getElementById('propCidade').value.trim(),
+        estado: document.getElementById('propUF').value.trim().toUpperCase()
+      };
+
+      if (isNaN(payload.latitude) || isNaN(payload.longitude)) {
+        showToast('Clique no mapa ao lado para definir latitude e longitude.', 'error');
+        return;
+      }
+
+      try {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Cadastrando...';
+
+        const res = await fetch(`${API_URL}/properties`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.error || 'Falha ao salvar propriedade');
+        }
+
+        showToast(`Fazenda "${data.nome}" cadastrada com sucesso! 🌱`, 'success');
+        document.getElementById('propertyForm').reset();
+        if (appState.markerPin && appState.map) {
+          appState.map.removeLayer(appState.markerPin);
+          appState.markerPin = null;
+        }
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-plus"></i> <span>Adicionar Fazenda</span>';
+      }
+    }
+
+    // Atualizar Propriedade
+    async function handleUpdateProperty(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const id = document.getElementById('editPropertyId').value;
+
+      const payload = {
+        nome: document.getElementById('editPropertyName').value.trim(),
+        areaHectares: parseFloat(document.getElementById('editPropertyArea').value),
+        cidade: document.getElementById('editPropertyCity').value.trim(),
+        estado: document.getElementById('editPropertyState').value.trim().toUpperCase()
+      };
+
+      try {
+        const res = await fetch(`${API_URL}/properties/${id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.error || 'Falha ao atualizar propriedade');
+        }
+
+        showToast(`Fazenda "${data.nome}" atualizada! 🌱`, 'success');
+        fecharModal('modalEditProperty');
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Excluir Propriedade
+    async function excluirPropriedade(id) {
+      if (!confirm('Deseja realmente remover esta fazenda e todas as culturas ligadas a ela?')) return;
+      const token = localStorage.getItem('token');
+
+      try {
+        const res = await fetch(`${API_URL}/properties/${id}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Falha ao remover propriedade');
+
+        showToast('Fazenda removida com sucesso.', 'info');
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Criar Nova Cultura
+    async function handleCreateCrop(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const propertyId = document.getElementById('cropPropertyId').value;
+
+      const payload = {
+        tipo: document.getElementById('cropTipo').value.trim().toUpperCase(),
+        estadioAtual: document.getElementById('cropEstadio').value.trim().toUpperCase(),
+        produtividadeEsperada: parseFloat(document.getElementById('cropProdutividade').value),
+        dataPlantio: new Date(document.getElementById('cropDataPlantio').value).toISOString()
+      };
+
+      try {
+        const res = await fetch(`${API_URL}/crops/propriedade/${propertyId}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.error || 'Falha ao cadastrar cultura');
+        }
+
+        showToast(`Cultura "${data.tipo}" adicionada com sucesso! 🌾`, 'success');
+        fecharModal('modalAddCrop');
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Atualizar Estádio da Cultura
+    async function atualizarEstadioCultura(cropId, estadioAtual) {
+      const novoEstadio = prompt('Informe o novo estádio fenológico (ex: VE, V4, R1, R5):', estadioAtual);
+      if (!novoEstadio || novoEstadio.trim() === '' || novoEstadio.trim().toUpperCase() === estadioAtual) {
+        return;
+      }
+      const token = localStorage.getItem('token');
+
+      try {
+        const res = await fetch(`${API_URL}/crops/${cropId}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ estadioAtual: novoEstadio.trim().toUpperCase() })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Falha ao atualizar estádio');
+
+        showToast('Estádio fenológico atualizado! 🌱', 'success');
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Excluir Cultura
+    async function excluirCultura(cropId) {
+      if (!confirm('Deseja realmente excluir esta cultura/talhão?')) return;
+      const token = localStorage.getItem('token');
+
+      try {
+        const res = await fetch(`${API_URL}/crops/${cropId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Falha ao remover cultura');
+
+        showToast('Cultura removida com sucesso.', 'info');
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // =============================================================================
+    // Gestão Territorial de Talhões, Desenho no Mapa & Importação GeoJSON
+    // =============================================================================
+    function atualizarCadSugerida() {
+      const textura = document.getElementById('talhaoTexturaSolo').value;
+      const cadInput = document.getElementById('talhaoCad');
+      if (textura === 'ARENOSO') {
+        cadInput.value = '35.0';
+      } else if (textura === 'MEDIO') {
+        cadInput.value = '60.0';
+      } else if (textura === 'ARGILOSO') {
+        cadInput.value = '90.0';
+      }
+    }
+
+    function iniciarDesenhoTalhaoNoMapa() {
+      const propertyId = document.getElementById('talhaoPropertyId').value;
+      const prop = appState.properties.find(p => p.id === propertyId);
+
+      // Fecha temporariamente o modal para liberar a visão total do mapa
+      fecharModal('modalAddTalhao');
+
+      // Se a propriedade tiver coordenadas, centraliza com zoom ideal de visualização
+      if (prop && prop.latitude && prop.longitude && appState.map) {
+        appState.map.setView([prop.latitude, prop.longitude], 15);
+      }
+
+      // Exibe banner de instrução
+      const banner = document.getElementById('drawingBanner');
+      if (banner) banner.classList.remove('hidden');
+
+      // Rola a tela até o mapa
+      document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      // Desativa drawer anterior se houver
+      if (appState.activeDrawer) {
+        appState.activeDrawer.disable();
+        appState.activeDrawer = null;
+      }
+
+      // Ativa modo desenho de polígono no Leaflet
+      appState.isDrawingField = true;
+      appState.activeDrawer = new L.Draw.Polygon(appState.map, {
+        allowIntersection: false,
+        showArea: true,
+        shapeOptions: {
+          color: '#10b981',
+          fillColor: '#10b981',
+          fillOpacity: 0.35,
+          weight: 3
+        },
+        drawError: {
+          color: '#ef4444',
+          timeout: 1000
+        }
+      });
+      appState.activeDrawer.enable();
+
+      showToast('Modo Desenho ativo! Clique no mapa para marcar os vértices do talhão. Feche o polígono para concluir.', 'info');
+    }
+
+    function finalizarDesenhoTalhao(layer) {
+      if (appState.activeDrawer) {
+        appState.activeDrawer.disable();
+        appState.activeDrawer = null;
+      }
+      appState.isDrawingField = false;
+
+      const banner = document.getElementById('drawingBanner');
+      if (banner) banner.classList.add('hidden');
+
+      if (appState.drawnItems) {
+        appState.drawnItems.clearLayers();
+        appState.drawnItems.addLayer(layer);
+      }
+
+      const geojson = layer.toGeoJSON();
+      const geom = geojson.geometry || geojson;
+
+      let areaHa = '0.00';
+      if (window.turf && typeof window.turf.area === 'function') {
+        const areaM2 = turf.area(geom);
+        areaHa = (areaM2 / 10000).toFixed(2);
+      }
+
+      document.getElementById('talhaoGeometriaJson').value = JSON.stringify(geom);
+      document.getElementById('talhaoArea').value = areaHa;
+
+      const badge = document.getElementById('talhaoGeomBadge');
+      if (badge) {
+        badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300';
+        badge.innerHTML = '<i class="fa-solid fa-check"></i> Capturado';
+      }
+
+      const info = document.getElementById('talhaoGeomInfo');
+      if (info) {
+        const verticesCount = geom.coordinates && geom.coordinates[0] ? geom.coordinates[0].length - 1 : 0;
+        info.textContent = `Polígono delimitado com sucesso: ${areaHa} ha (${verticesCount} vértices).`;
+      }
+
+      abrirModal('modalAddTalhao');
+      showToast(`Polígono delimitado! Área calculada: ${areaHa} ha 📐`, 'success');
+    }
+
+    function cancelarDesenhoTalhao() {
+      if (appState.activeDrawer) {
+        appState.activeDrawer.disable();
+        appState.activeDrawer = null;
+      }
+      appState.isDrawingField = false;
+
+      const banner = document.getElementById('drawingBanner');
+      if (banner) banner.classList.add('hidden');
+
+      abrirModal('modalAddTalhao');
+      showToast('Desenho de talhão cancelado.', 'info');
+    }
+
+    function handleImportGeoJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          let geom = null;
+          let featureName = null;
+
+          if (parsed.type === 'FeatureCollection' && Array.isArray(parsed.features) && parsed.features.length > 0) {
+            geom = parsed.features[0].geometry;
+            featureName = parsed.features[0].properties?.name || parsed.features[0].properties?.nome;
+          } else if (parsed.type === 'Feature' && parsed.geometry) {
+            geom = parsed.geometry;
+            featureName = parsed.properties?.name || parsed.properties?.nome;
+          } else if (parsed.type === 'Polygon' || parsed.type === 'MultiPolygon') {
+            geom = parsed;
+          } else {
+            throw new Error('Formato GeoJSON inválido. Deve conter Polygon ou MultiPolygon.');
+          }
+
+          if (!geom || !geom.coordinates) {
+            throw new Error('Geometria de polígono não encontrada no arquivo GeoJSON.');
+          }
+
+          let areaHa = '0.00';
+          if (window.turf && typeof window.turf.area === 'function') {
+            const areaM2 = turf.area(geom);
+            areaHa = (areaM2 / 10000).toFixed(2);
+          }
+
+          document.getElementById('talhaoGeometriaJson').value = JSON.stringify(geom);
+          document.getElementById('talhaoArea').value = areaHa;
+
+          if (featureName && !document.getElementById('talhaoNome').value) {
+            document.getElementById('talhaoNome').value = featureName;
+          }
+
+          const badge = document.getElementById('talhaoGeomBadge');
+          if (badge) {
+            badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300';
+            badge.innerHTML = '<i class="fa-solid fa-file-circle-check"></i> Importado';
+          }
+
+          const info = document.getElementById('talhaoGeomInfo');
+          if (info) {
+            info.textContent = `Arquivo "${file.name}" importado: ${areaHa} ha calculados.`;
+          }
+
+          // Preview no mapa
+          if (appState.drawnItems) {
+            appState.drawnItems.clearLayers();
+            const previewLayer = L.geoJSON(geom, {
+              style: {
+                color: '#10b981',
+                fillColor: '#10b981',
+                fillOpacity: 0.35,
+                weight: 3
+              }
+            });
+            appState.drawnItems.addLayer(previewLayer);
+            if (appState.map) {
+              appState.map.fitBounds(previewLayer.getBounds(), { padding: [40, 40] });
+            }
+          }
+
+          showToast(`GeoJSON "${file.name}" importado com sucesso! Área: ${areaHa} ha 📁`, 'success');
+        } catch (err) {
+          console.error('[GeoJSON] Erro ao processar:', err);
+          showToast(`Erro ao ler GeoJSON: ${err.message}`, 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function handleCreateTalhao(e) {
+      e.preventDefault();
+      const token = localStorage.getItem('token');
+      const propertyId = document.getElementById('talhaoPropertyId').value;
+      const btn = document.getElementById('btnSubmitTalhao');
+      const geomStr = document.getElementById('talhaoGeometriaJson').value.trim();
+
+      const payload = {
+        nome: document.getElementById('talhaoNome').value.trim(),
+        areaHectares: parseFloat(document.getElementById('talhaoArea').value),
+        texturaSolo: document.getElementById('talhaoTexturaSolo').value,
+        cadPadrao: parseFloat(document.getElementById('talhaoCad').value),
+        geometriaJson: geomStr || undefined
+      };
+
+      try {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
+
+        const res = await fetch(`${API_URL}/fields/propriedade/${propertyId}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.detalhes?.[0]?.message || 'Falha ao cadastrar talhão');
+        }
+
+        showToast(`Talhão "${data.nome}" cadastrado com sucesso! 🌱`, 'success');
+        fecharModal('modalAddTalhao');
+        if (appState.drawnItems) {
+          appState.drawnItems.clearLayers();
+        }
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Salvar Talhão';
+      }
+    }
+
+    async function excluirTalhao(talhaoId) {
+      if (!confirm('Deseja realmente remover este talhão? Todas as culturas vinculadas a ele ficarão sem talhão associado.')) return;
+      const token = localStorage.getItem('token');
+
+      try {
+        const res = await fetch(`${API_URL}/fields/${talhaoId}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Falha ao remover talhão');
+
+        showToast('Talhão removido com sucesso.', 'info');
+        loadProperties();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function focarTalhaoNoMapa(talhaoId) {
+      if (!appState.map) return;
+      let talhaoEncontrado = null;
+      let propEncontrada = null;
+
+      for (const p of appState.properties) {
+        const t = (p.talhoes || []).find(item => item.id === talhaoId);
+        if (t) {
+          talhaoEncontrado = t;
+          propEncontrada = p;
+          break;
+        }
+      }
+
+      if (!talhaoEncontrado) {
+        showToast('Talhão não encontrado.', 'error');
+        return;
+      }
+
+      if (talhaoEncontrado.geometriaJson) {
+        try {
+          const geom = JSON.parse(talhaoEncontrado.geometriaJson);
+          const tempLayer = L.geoJSON(geom);
+          const bounds = tempLayer.getBounds();
+          appState.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+
+          const center = bounds.getCenter();
+          L.popup()
+            .setLatLng(center)
+            .setContent(`
+              <div style="font-family: sans-serif; line-height: 1.4;">
+                <strong style="color: #059669; font-size: 14px;">🌱 ${talhaoEncontrado.nome}</strong><br>
+                <span style="font-size: 11px; color: #64748b;">Área: <strong>${talhaoEncontrado.areaHectares} ha</strong> (${talhaoEncontrado.texturaSolo})</span><br>
+                <span style="font-size: 11px; color: #64748b;">CAD: <strong>${talhaoEncontrado.cadPadrao} mm</strong></span>
+              </div>
+            `)
+            .openOn(appState.map);
+
+          document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          showToast(`Focalizando talhão "${talhaoEncontrado.nome}" no mapa territorial! 🗺️`, 'info');
+          return;
+        } catch (e) {
+          console.warn('[Focar Talhão] Erro ao processar geometria:', e);
+        }
+      }
+
+      // Se não possui geometria, centraliza na sede da fazenda
+      if (propEncontrada && propEncontrada.latitude && propEncontrada.longitude) {
+        appState.map.setView([propEncontrada.latitude, propEncontrada.longitude], 14);
+        document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showToast(`Talhão sem polígono desenhado. Exibindo sede da fazenda "${propEncontrada.nome}".`, 'info');
+      }
+    }
+
+    // =============================================================================
+    // Passo 7: Painel Técnico de Acompanhamento Fenológico & Gráficos Hídricos
+    // =============================================================================
+    let chartTemporal = null;
+    let techCurrentState = {
+      propertyId: null,
+      cropId: null,
+      fieldId: null
+    };
+
+    function abrirModalPainelTecnico(propertyId, cropId) {
+      if (!propertyId && appState.properties.length > 0) {
+        propertyId = appState.properties[0].id;
+      }
+      techCurrentState.propertyId = propertyId;
+      techCurrentState.cropId = cropId || null;
+      techCurrentState.fieldId = null;
+
+      // Popula Select de Propriedades
+      const selectProp = document.getElementById('selectTechPropriedade');
+      if (selectProp) {
+        selectProp.innerHTML = appState.properties.map(p => `
+          <option value="${p.id}" ${p.id === propertyId ? 'selected' : ''}>${p.nome} (${p.cidade} - ${p.estado})</option>
+        `).join('');
+      }
+
+      atualizarSelectTechTalhaoCultura();
+      abrirModal('modalTechnicalPanel');
+      carregarDadosPainelTecnico();
+    }
+
+    function onSelectTechPropriedadeChange() {
+      const selectProp = document.getElementById('selectTechPropriedade');
+      techCurrentState.propertyId = selectProp.value;
+      techCurrentState.cropId = null;
+      techCurrentState.fieldId = null;
+      atualizarSelectTechTalhaoCultura();
+      carregarDadosPainelTecnico();
+    }
+
+    function atualizarSelectTechTalhaoCultura() {
+      const selectItem = document.getElementById('selectTechTalhaoCultura');
+      if (!selectItem) return;
+
+      const prop = appState.properties.find(p => p.id === techCurrentState.propertyId);
+      if (!prop) {
+        selectItem.innerHTML = '<option value="">Nenhuma fazenda encontrada</option>';
+        return;
+      }
+
+      const culturas = Array.isArray(prop.culturas) ? prop.culturas : [];
+      const talhoes = Array.isArray(prop.talhoes) ? prop.talhoes : [];
+
+      let options = '';
+
+      if (culturas.length > 0) {
+        options += '<optgroup label="Culturas Agrícolas Ativas">';
+        culturas.forEach(c => {
+          const sel = techCurrentState.cropId === c.id ? 'selected' : '';
+          options += `<option value="crop_${c.id}" ${sel}>🌱 ${c.tipo} (${c.estadioAtual}) - ${c.produtividadeEsperada} sc/ha</option>`;
+        });
+        options += '</optgroup>';
+      }
+
+      if (talhoes.length > 0) {
+        options += '<optgroup label="Talhões Monitorados">';
+        talhoes.forEach(t => {
+          const sel = !techCurrentState.cropId && techCurrentState.fieldId === t.id ? 'selected' : '';
+          options += `<option value="field_${t.id}" ${sel}>📍 ${t.nome} (${t.areaHectares} ha - ${t.texturaSolo})</option>`;
+        });
+        options += '</optgroup>';
+      }
+
+      if (!options) {
+        options = '<option value="">Sem talhões ou culturas cadastradas</option>';
+      }
+
+      selectItem.innerHTML = options;
+
+      // Se nenhum crop selecionado, define o primeiro valor disponível
+      if (!techCurrentState.cropId && selectItem.value) {
+        const val = selectItem.value;
+        if (val.startsWith('crop_')) techCurrentState.cropId = val.replace('crop_', '');
+        else if (val.startsWith('field_')) techCurrentState.fieldId = val.replace('field_', '');
+      }
+    }
+
+    function onSelectTechTalhaoCulturaChange() {
+      const selectItem = document.getElementById('selectTechTalhaoCultura');
+      const val = selectItem.value;
+      if (val.startsWith('crop_')) {
+        techCurrentState.cropId = val.replace('crop_', '');
+        techCurrentState.fieldId = null;
+      } else if (val.startsWith('field_')) {
+        techCurrentState.fieldId = val.replace('field_', '');
+        techCurrentState.cropId = null;
+      }
+      carregarDadosPainelTecnico();
+    }
+
+    async function carregarDadosPainelTecnico() {
+      const loadingEl = document.getElementById('techPanelLoading');
+      const bodyEl = document.getElementById('techPanelBody');
+      loadingEl.classList.remove('hidden');
+      bodyEl.classList.add('hidden');
+
+      const token = localStorage.getItem('token');
+      const prop = appState.properties.find(p => p.id === techCurrentState.propertyId);
+      if (!prop) {
+        loadingEl.innerHTML = '<p class="text-red-500 text-sm">Propriedade não encontrada.</p>';
+        return;
+      }
+
+      try {
+        let phenologyData = null;
+        let waterBalanceData = null;
+
+        // 1. Carrega dados de fenologia se houver cultura selecionada ou disponível
+        const cropToLoad = techCurrentState.cropId || (prop.culturas && prop.culturas[0] ? prop.culturas[0].id : null);
+        if (cropToLoad) {
+          const resCrop = await fetch(`${API_URL}/crops/${cropToLoad}/phenology`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (resCrop.ok) {
+            phenologyData = await resCrop.json();
+          }
+        }
+
+        // 2. Carrega dados do balanço hídrico de 22 dias (15 passados + 7 futuros)
+        const fieldToLoad = techCurrentState.fieldId || (prop.talhoes && prop.talhoes[0] ? prop.talhoes[0].id : null);
+        if (fieldToLoad) {
+          const resField = await fetch(`${API_URL}/fields/${fieldToLoad}/water-balance`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (resField.ok) {
+            waterBalanceData = await resField.json();
+          }
+        }
+
+        // Se o talhão tem culturaAssociada no balanço hídrico e não carregamos cultura separada
+        if (!phenologyData && waterBalanceData && waterBalanceData.culturaAssociada) {
+          phenologyData = {
+            cultura: {
+              id: waterBalanceData.culturaAssociada.culturaId,
+              tipo: waterBalanceData.culturaAssociada.cultura,
+              estadioAtual: waterBalanceData.culturaAssociada.estadioCadastrado,
+              produtividadeEsperada: waterBalanceData.culturaAssociada.produtividadeEsperada,
+              dataPlantio: waterBalanceData.culturaAssociada.dataPlantio,
+              diasAposPlantio: waterBalanceData.culturaAssociada.diasAposPlantio,
+            },
+            analise: waterBalanceData.culturaAssociada.analiseFenologica
+          };
+        }
+
+        // 3. Renderiza a barra de progresso fenológico
+        renderizarProgressoFenologico(phenologyData);
+
+        // 4. Renderiza o gráfico de linha de 22 dias (Precipitação vs ET0 vs Solo)
+        if (waterBalanceData) {
+          renderizarGraficoHidrico15d7d(waterBalanceData.balancoHistoricoEPrevisao, waterBalanceData.cad, waterBalanceData.resumo);
+        } else if (phenologyData && phenologyData.previsaoGdaDiaria && phenologyData.previsaoGdaDiaria.length > 0) {
+          renderizarGraficoClimaSemTalhao(phenologyData.previsaoGdaDiaria, prop);
+        } else {
+          renderizarGraficoSimuladoSemTalhao(prop);
+        }
+
+        loadingEl.classList.add('hidden');
+        bodyEl.classList.remove('hidden');
+
+      } catch (err) {
+        console.error('[Painel Técnico] Erro ao carregar dados:', err);
+        loadingEl.innerHTML = `<p class="text-red-500 text-sm">Erro ao carregar telemetria técnica: ${err.message}</p>`;
+      }
+    }
+
+    function renderizarProgressoFenologico(data) {
+      const tituloEl = document.getElementById('techCulturaTitulo');
+      const subtituloEl = document.getElementById('techCulturaSubtitulo');
+      const badgeCritica = document.getElementById('techBadgeFaseCritica');
+      const progressoPctEl = document.getElementById('techProgressoPercentual');
+      const stepperContainer = document.getElementById('techStepperContainer');
+      const kpiGdaAcumulado = document.getElementById('kpiGdaAcumulado');
+      const kpiGdaTotal = document.getElementById('kpiGdaTotal');
+      const kpiProximoEstadio = document.getElementById('kpiProximoEstadio');
+      const kpiDiasParaProximo = document.getElementById('kpiDiasParaProximo');
+      const kpiDiasColheita = document.getElementById('kpiDiasColheita');
+      const kpiDataColheita = document.getElementById('kpiDataColheita');
+      const kpiGdaDiarioMedio = document.getElementById('kpiGdaDiarioMedio');
+      const badgeColheitaTopo = document.getElementById('techPrevisaoColheitaBadge');
+
+      if (!data || !data.analise) {
+        tituloEl.textContent = '🌱 Nenhuma cultura vinculada nesta fazenda';
+        subtituloEl.textContent = 'Cadastre uma cultura agrícola para acompanhar o ciclo fenológico e a previsão térmica por GDA.';
+        badgeCritica.classList.add('hidden');
+        progressoPctEl.textContent = '0%';
+        stepperContainer.innerHTML = '<p class="text-xs text-slate-400 italic py-2 text-center">Nenhuma cultura vinculada. Use "+ Cultura" na fazenda para iniciar o monitoramento fenológico.</p>';
+        kpiGdaAcumulado.textContent = '--';
+        kpiGdaTotal.textContent = 'de -- °C.dia total';
+        kpiProximoEstadio.textContent = '--';
+        kpiDiasParaProximo.textContent = 'em ~-- dias';
+        kpiDiasColheita.textContent = '--';
+        kpiDataColheita.textContent = 'Data estimada: --';
+        kpiGdaDiarioMedio.textContent = '--';
+        badgeColheitaTopo.textContent = 'Colheita estimada: --';
+        return;
+      }
+
+      const { cultura, analise } = data;
+      const estadioAtualStr = analise.estadioAtual;
+      const descricaoAtualStr = analise.descricaoEstadioAtual;
+      const estaEmFaseCritica = analise.estaEmFaseCritica;
+      const progresso = analise.progressoCicloPercentual;
+      const estadios = analise.estadiosCiclo || [];
+
+      tituloEl.textContent = `🌱 ${cultura.tipo} — Estádio ${estadioAtualStr} (${descricaoAtualStr})`;
+      const dataFormatada = cultura.dataPlantio ? new Date(cultura.dataPlantio).toLocaleDateString('pt-BR') : '--';
+      subtituloEl.textContent = `Plantio em ${dataFormatada} • ${cultura.diasAposPlantio} dias decorridos • Base Térmica Tb: 10°C`;
+
+      if (estaEmFaseCritica) {
+        badgeCritica.classList.remove('hidden');
+      } else {
+        badgeCritica.classList.add('hidden');
+      }
+
+      progressoPctEl.textContent = `${progresso}%`;
+
+      // KPIs
+      kpiGdaAcumulado.textContent = `${analise.gdaAcumulado} °C.dia`;
+      kpiGdaTotal.textContent = `de ${analise.gdaTotalCiclo} °C.dia total`;
+      kpiProximoEstadio.textContent = analise.proximoEstadio;
+      kpiDiasParaProximo.textContent = analise.diasRestantesParaProximo > 0
+        ? `em ~${analise.diasRestantesParaProximo} dias (${analise.gdaRestanteParaProximo} GDA)`
+        : 'Estádio final atingido';
+      kpiDiasColheita.textContent = analise.diasRestantesParaColheita > 0
+        ? `em ~${analise.diasRestantesParaColheita} dias`
+        : 'Pronto para colheita!';
+      kpiDataColheita.textContent = `Data estimada: ${new Date(analise.dataEstimadaColheita).toLocaleDateString('pt-BR')}`;
+      kpiGdaDiarioMedio.textContent = `~${analise.gdaDiarioMedio}`;
+      badgeColheitaTopo.textContent = `🌾 Colheita estimada: ${new Date(analise.dataEstimadaColheita).toLocaleDateString('pt-BR')} (~${analise.diasRestantesParaColheita} dias)`;
+
+      // Renderiza o Stepper Visual
+      let stepperHtml = `
+        <div class="relative flex items-center justify-between min-w-[620px] px-4 py-3">
+          <!-- Linha Conectora de Fundo -->
+          <div class="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1 bg-slate-200 dark:bg-slate-800 z-0"></div>
+          <!-- Linha Conectora Preenchida -->
+          <div class="absolute left-6 top-1/2 -translate-y-1/2 h-1 bg-emerald-500 z-0 transition-all duration-500" style="width: calc(${Math.min(100, Math.max(0, progresso))}% - 12px);"></div>
+      `;
+
+      estadios.forEach((e, idx) => {
+        const isConcluido = e.status === 'CONCLUIDO';
+        const isAtual = e.status === 'ATUAL';
+        const isCritico = e.faseCriticaEstresse;
+
+        let circleClasses = '';
+        let iconContent = '';
+        let badgeLabel = '';
+
+        if (isConcluido) {
+          circleClasses = 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30';
+          iconContent = '<i class="fa-solid fa-check text-xs"></i>';
+          badgeLabel = '<span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400">Concluído</span>';
+        } else if (isAtual) {
+          circleClasses = 'bg-emerald-500 text-white ring-4 ring-emerald-300 dark:ring-emerald-900 animate-pulse shadow-lg';
+          iconContent = '<i class="fa-solid fa-seedling text-sm"></i>';
+          badgeLabel = '<span class="text-[9px] font-black px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">Atual</span>';
+        } else {
+          circleClasses = 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700';
+          iconContent = `<span class="text-[10px] font-bold font-mono">${idx + 1}</span>`;
+          badgeLabel = `<span class="text-[9px] text-slate-400">em ~${e.diasRestantesEstimados}d</span>`;
+        }
+
+        stepperHtml += `
+          <div class="relative z-10 flex flex-col items-center group cursor-pointer" title="${e.descricao} (GDA necessário: ${e.gdaNecessario})">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center ${circleClasses} transition-all duration-300 transform group-hover:scale-110">
+              ${iconContent}
+            </div>
+            <span class="mt-2 text-xs font-black ${isAtual ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}">
+              ${e.estadio}
+            </span>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 text-center max-w-[80px] truncate">
+              ${e.descricao}
+            </span>
+            <div class="mt-0.5">
+              ${badgeLabel}
+            </div>
+            ${isCritico ? '<span class="mt-0.5 text-[8px] font-bold text-red-600 dark:text-red-400 uppercase">Fase Crítica</span>' : ''}
+          </div>
+        `;
+      });
+
+      stepperHtml += '</div>';
+      stepperContainer.innerHTML = stepperHtml;
+    }
+
+    function renderizarGraficoHidrico15d7d(balanco, cad, resumo) {
+      if (!balanco || !balanco.length) return;
+      const ctx = document.getElementById('chartTemporal15d7d');
+      if (!ctx) return;
+
+      if (chartTemporal) {
+        chartTemporal.destroy();
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
+
+      const labels = balanco.map(b => {
+        const d = new Date(b.date + 'T12:00:00Z');
+        const diaMes = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        return b.isHoje ? `${diaMes} (Hoje)` : diaMes;
+      });
+
+      const chuvaData = balanco.map(b => b.precipitacao);
+      const etoData = balanco.map(b => b.eto);
+      const armData = balanco.map(b => b.armazenamento);
+      const cadLine = balanco.map(() => cad || 60);
+      const criticoLine = balanco.map(() => parseFloat(((cad || 60) * 0.35).toFixed(1)));
+
+      chartTemporal = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'line',
+              label: 'Nível de Água no Solo (ARM mm)',
+              data: armData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              fill: true,
+              borderWidth: 3,
+              tension: 0.3,
+              pointRadius: balanco.map(b => b.isHoje ? 6 : 3),
+              pointBackgroundColor: balanco.map(b => b.isHoje ? '#059669' : '#10b981'),
+              pointBorderColor: balanco.map(b => b.isHoje ? '#ffffff' : '#10b981'),
+              pointBorderWidth: balanco.map(b => b.isHoje ? 2 : 1),
+              yAxisID: 'ySolo',
+              order: 2,
+            },
+            {
+              type: 'line',
+              label: `Capacidade Máx (CAD ${cad} mm)`,
+              data: cadLine,
+              borderColor: '#f59e0b',
+              borderDash: [6, 4],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false,
+              yAxisID: 'ySolo',
+              order: 4,
+            },
+            {
+              type: 'line',
+              label: 'Limite Crítico de Estresse (35% CAD)',
+              data: criticoLine,
+              borderColor: '#ef4444',
+              borderDash: [3, 3],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false,
+              yAxisID: 'ySolo',
+              order: 5,
+            },
+            {
+              type: 'bar',
+              label: 'Chuva (mm)',
+              data: chuvaData,
+              backgroundColor: 'rgba(2, 132, 199, 0.65)',
+              borderColor: '#0284c7',
+              borderWidth: 1,
+              borderRadius: 4,
+              yAxisID: 'yChuva',
+              order: 3,
+            },
+            {
+              type: 'line',
+              label: 'Evapotranspiração ET₀ (mm)',
+              data: etoData,
+              borderColor: '#f97316',
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 2.5,
+              pointBackgroundColor: '#f97316',
+              yAxisID: 'yChuva',
+              order: 1,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { color: textColor, font: { size: 10, family: 'Inter' } }
+            },
+            tooltip: {
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                title: function (items) {
+                  if (!items || !items.length) return '';
+                  const idx = items[0].dataIndex;
+                  const item = balanco[idx];
+                  const d = new Date(item.date + 'T12:00:00Z');
+                  const tag = item.isHoje ? '📍 HOJE' : item.isHistorico ? '⏪ HISTÓRICO' : '⏩ PREVISÃO';
+                  return `${d.toLocaleDateString('pt-BR')} [${tag}]`;
+                },
+                afterBody: function (items) {
+                  if (!items || !items.length) return [];
+                  const idx = items[0].dataIndex;
+                  const item = balanco[idx];
+                  return [
+                    `Água no Solo: ${item.porcentagemAguaDisponivel}% CAD (${item.armazenamento} mm)`,
+                    `Déficit: ${item.deficitHidrico} mm | Status: ${item.statusEstresse}`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: { color: textColor, font: { size: 10 } }
+            },
+            ySolo: {
+              type: 'linear',
+              position: 'left',
+              grid: { color: gridColor },
+              ticks: { color: '#10b981', callback: v => `${v} mm`, font: { size: 10 } },
+              title: { display: true, text: 'Água no Solo (mm)', color: '#10b981', font: { size: 10 } }
+            },
+            yChuva: {
+              type: 'linear',
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#0284c7', callback: v => `${v} mm`, font: { size: 10 } },
+              title: { display: true, text: 'Chuva / ET₀ (mm)', color: '#0284c7', font: { size: 10 } }
+            }
+          }
+        }
+      });
+
+      // Atualiza Box de Recomendação Técnica
+      const totalChuva = balanco.reduce((acc, b) => acc + b.precipitacao, 0).toFixed(1);
+      const totalEto = balanco.reduce((acc, b) => acc + b.eto, 0).toFixed(1);
+      const deficitTotal = resumo ? resumo.deficitTotalPeriodo : balanco.reduce((acc, b) => acc + b.deficitHidrico, 0).toFixed(1);
+      const excedenteTotal = resumo ? resumo.excedenteTotalPeriodo : balanco.reduce((acc, b) => acc + b.excedenteHidrico, 0).toFixed(1);
+      const temRiscoSeca = resumo ? resumo.riscoSecaImediato : balanco.some(b => b.statusEstresse === 'CRITICO' && !b.isHistorico);
+
+      const box = document.getElementById('techRecomendacaoBox');
+      const icon = document.getElementById('techRecomendacaoIcon');
+      const titulo = document.getElementById('techRecomendacaoTitulo');
+      const texto = document.getElementById('techRecomendacaoTexto');
+
+      if (temRiscoSeca) {
+        box.className = 'p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-xs flex items-start gap-3 mt-2';
+        icon.className = 'w-8 h-8 rounded-lg bg-red-500 text-white flex items-center justify-center shrink-0 text-base mt-0.5 animate-pulse';
+        icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+        titulo.className = 'font-bold text-red-900 dark:text-red-200';
+        titulo.textContent = 'Alerta de Déficit Hídrico Crítico na Previsão (<35% CAD)';
+        texto.className = 'text-red-800 dark:text-red-300 text-[11px] mt-0.5 leading-relaxed';
+        texto.innerHTML = `O solo entrará em nível de estresse hídrico severo nos próximos 7 dias (Déficit acumulado no ciclo: <strong>${deficitTotal} mm</strong>). <strong>Recomendação do Agrônomo:</strong> Realizar irrigação suplementar imediata para evitar abortamento de flores/grãos e perda de produtividade. Total acumulado no período de 22 dias: Chuva: <strong>${totalChuva} mm</strong> | Demanda Evaporativa: <strong>${totalEto} mm</strong>.`;
+      } else {
+        box.className = 'p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs flex items-start gap-3 mt-2';
+        icon.className = 'w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 text-base mt-0.5';
+        icon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+        titulo.className = 'font-bold text-emerald-900 dark:text-emerald-200';
+        titulo.textContent = 'Balanço Hídrico Favorável ao Desenvolvimento da Cultura';
+        texto.className = 'text-emerald-800 dark:text-emerald-300 text-[11px] mt-0.5 leading-relaxed';
+        texto.innerHTML = `O solo mantém-se em capacidade ideal de água disponível (>55% CAD), garantindo pleno enchimento e fotossíntese sem estresse hídrico. Total de chuva no período de 22 dias: <strong>${totalChuva} mm</strong> vs. Demanda evaporativa: <strong>${totalEto} mm</strong> (Excedente hídrico: <strong>${excedenteTotal} mm</strong>).`;
+      }
+    }
+
+    function renderizarGraficoClimaSemTalhao(previsaoGda, prop) {
+      if (!previsaoGda || !previsaoGda.length) return;
+      const ctx = document.getElementById('chartTemporal15d7d');
+      if (!ctx) return;
+
+      if (chartTemporal) {
+        chartTemporal.destroy();
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
+
+      const hojeStr = new Date().toISOString().split('T')[0];
+
+      const labels = previsaoGda.map(d => {
+        const dt = new Date(d.date + 'T12:00:00Z');
+        const diaMes = dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        return d.date === hojeStr ? `${diaMes} (Hoje)` : diaMes;
+      });
+
+      const chuvaData = previsaoGda.map(d => d.precipitacao || 0);
+      const etoData = previsaoGda.map(d => d.eto || 0);
+      const gdaData = previsaoGda.map(d => d.gdaDiario || 0);
+
+      chartTemporal = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Chuva (mm)',
+              data: chuvaData,
+              backgroundColor: 'rgba(2, 132, 199, 0.65)',
+              borderColor: '#0284c7',
+              borderWidth: 1,
+              borderRadius: 4,
+              yAxisID: 'yChuva',
+              order: 3,
+            },
+            {
+              type: 'line',
+              label: 'Evapotranspiração ET₀ (mm)',
+              data: etoData,
+              borderColor: '#f97316',
+              backgroundColor: 'transparent',
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 2.5,
+              pointBackgroundColor: '#f97316',
+              yAxisID: 'yChuva',
+              order: 1,
+            },
+            {
+              type: 'line',
+              label: 'GDA Diário (°C.dia)',
+              data: gdaData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              fill: false,
+              borderWidth: 2,
+              tension: 0.2,
+              pointRadius: 2,
+              pointBackgroundColor: '#10b981',
+              yAxisID: 'yGda',
+              order: 2,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { color: textColor, font: { size: 10, family: 'Inter' } }
+            },
+            tooltip: {
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                title: function (items) {
+                  if (!items || !items.length) return '';
+                  const idx = items[0].dataIndex;
+                  const item = previsaoGda[idx];
+                  const d = new Date(item.date + 'T12:00:00Z');
+                  const tag = item.date === hojeStr ? '📍 HOJE' : idx < 15 ? '⏪ HISTÓRICO' : '⏩ PREVISÃO';
+                  return `${d.toLocaleDateString('pt-BR')} [${tag}]`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: { color: textColor, font: { size: 10 } }
+            },
+            yChuva: {
+              type: 'linear',
+              position: 'left',
+              grid: { color: gridColor },
+              ticks: { color: '#0284c7', callback: v => `${v} mm`, font: { size: 10 } },
+              title: { display: true, text: 'Chuva / ET₀ (mm)', color: '#0284c7', font: { size: 10 } }
+            },
+            yGda: {
+              type: 'linear',
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#10b981', callback: v => `${v} GDA`, font: { size: 10 } },
+              title: { display: true, text: 'GDA Diário (°C.dia)', color: '#10b981', font: { size: 10 } }
+            }
+          }
+        }
+      });
+
+      const totalChuva = chuvaData.reduce((acc, v) => acc + v, 0).toFixed(1);
+      const totalEto = etoData.reduce((acc, v) => acc + v, 0).toFixed(1);
+
+      const box = document.getElementById('techRecomendacaoBox');
+      const icon = document.getElementById('techRecomendacaoIcon');
+      const titulo = document.getElementById('techRecomendacaoTitulo');
+      const texto = document.getElementById('techRecomendacaoTexto');
+
+      box.className = 'p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 text-xs flex items-start gap-3 mt-2';
+      icon.className = 'w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0 text-base mt-0.5';
+      icon.innerHTML = '<i class="fa-solid fa-cloud-sun-rain"></i>';
+      titulo.className = 'font-bold text-sky-900 dark:text-sky-200';
+      titulo.textContent = 'Dinâmica Meteorológica Regional (22 Dias) Carregada';
+      texto.className = 'text-sky-800 dark:text-sky-300 text-[11px] mt-0.5 leading-relaxed';
+      texto.innerHTML = `Chuva acumulada no período: <strong>${totalChuva} mm</strong> | Demanda evaporativa total: <strong>${totalEto} mm</strong>. <strong>Dica Agronômica:</strong> Vincule esta cultura a um talhão delimitado com tipo de solo para calcular a curva de retenção de água (CAD/ARM) e os alertas automáticos de estresse hídrico.`;
+    }
+
+    function renderizarGraficoSimuladoSemTalhao(prop) {
+      const box = document.getElementById('techRecomendacaoBox');
+      const titulo = document.getElementById('techRecomendacaoTitulo');
+      const texto = document.getElementById('techRecomendacaoTexto');
+      titulo.textContent = 'Sem talhões ou dados de clima carregados';
+      texto.innerHTML = `Cadastre um talhão delimitado com CAD para calcular a curva de retenção de umidade do solo nos 22 dias. Coordenadas da fazenda: <strong>${prop.latitude.toFixed(4)}, ${prop.longitude.toFixed(4)}</strong>.`;
+    }
+
+    // =============================================================================
+    // Janelas Operacionais nos Cards (Pulverização 24h & Tráfego de Máquinas)
+    // =============================================================================
+    async function carregarJanelasOperacionaisCard(propertyId) {
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch(`${API_URL}/properties/${propertyId}/operational-windows`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // 1. Janela de Aplicação (Próximas 24h em formato semáforo)
+        const timelineEl = document.getElementById(`opTimeline_${propertyId}`);
+        const badgeEl = document.getElementById(`opSummaryBadge_${propertyId}`);
+
+        if (timelineEl && data.janelasPulverizacaoProximas24h && data.janelasPulverizacaoProximas24h.length) {
+          const janelas = data.janelasPulverizacaoProximas24h.slice(0, 24);
+          const ideais = janelas.filter(j => j.status === 'ADEQUADO').length;
+
+          if (badgeEl) {
+            badgeEl.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${ideais >= 8 ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300' :
+                ideais > 0 ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300' :
+                  'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300'
+              }`;
+            badgeEl.textContent = `${ideais}h ideais para pulverizar`;
+          }
+
+          timelineEl.innerHTML = janelas.map(j => {
+            const hora = j.time.includes('T') ? j.time.split('T')[1].slice(0, 2) + 'h' : j.time;
+            let bgClass = 'bg-emerald-500 hover:bg-emerald-400 text-white';
+            let statusLabel = 'Ideal';
+            if (j.status === 'ATENCAO') {
+              bgClass = 'bg-amber-400 hover:bg-amber-300 text-slate-900';
+              statusLabel = 'Atenção';
+            } else if (j.status === 'INADEQUADO') {
+              bgClass = 'bg-red-500 hover:bg-red-400 text-white';
+              statusLabel = 'Inadequado';
+            }
+
+            const tooltipText = `${hora} - ${statusLabel} | Temp: ${j.temperature}°C | Vento: ${j.windSpeed}km/h | ΔT: ${j.deltaT}°C (${j.motivo})`;
+            const escapedMotivo = (j.motivo || '').replace(/'/g, "\\'");
+
+            return `
+              <div class="${bgClass} h-7 rounded-md flex items-center justify-center text-[10px] font-bold cursor-pointer transition-all hover:scale-110 shadow-xs select-none"
+                title="${tooltipText}"
+                onmouseenter="document.getElementById('opHoverInfo_${propertyId}').innerHTML = '<strong>${hora}</strong>: ${statusLabel} (ΔT ${j.deltaT}°C)'"
+                onclick="showToast('${hora}: ${statusLabel} - ${escapedMotivo}', '${j.status === 'ADEQUADO' ? 'success' : j.status === 'ATENCAO' ? 'info' : 'error'}')">
+                ${hora}
+              </div>
+            `;
+          }).join('');
+        }
+
+        // 2. Card de Status de Tráfego de Colheitadeiras/Tratores
+        const trafficCardEl = document.getElementById(`opTrafficCard_${propertyId}`);
+        if (trafficCardEl && data.janelasTrafegoProximos7Dias && data.janelasTrafegoProximos7Dias.length) {
+          const hoje = data.janelasTrafegoProximos7Dias[0];
+          let cardBg = 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800/80 text-emerald-950 dark:text-emerald-200';
+          let iconBg = 'bg-emerald-500 text-white';
+          let title = 'Tráfego de Maquinário: LIBERADO ✅';
+
+          if (hoje.status === 'MODERADO') {
+            cardBg = 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800/80 text-amber-950 dark:text-amber-200';
+            iconBg = 'bg-amber-500 text-slate-900';
+            title = 'Tráfego de Maquinário: ATENÇÃO / MODERADO ⚠️';
+          } else if (hoje.status === 'BLOQUEADO') {
+            cardBg = 'bg-red-50 dark:bg-red-950/40 border-red-300 dark:border-red-800/80 text-red-950 dark:text-red-200';
+            iconBg = 'bg-red-500 text-white animate-pulse';
+            title = 'Tráfego de Maquinário: BLOQUEADO 🚫';
+          }
+
+          trafficCardEl.className = `p-2.5 rounded-xl border ${cardBg} flex items-start gap-2.5 transition shadow-xs`;
+          trafficCardEl.innerHTML = `
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs ${iconBg} mt-0.5 shrink-0 shadow-xs">
+              <i class="fa-solid fa-tractor"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-[11px] leading-tight">${title}</div>
+              <div class="text-[10px] opacity-90 leading-tight mt-0.5">${hoje.recomendacao}</div>
+            </div>
+          `;
+        }
+
+      } catch (err) {
+        console.warn(`[Janelas Operacionais] Erro ao carregar para fazenda ${propertyId}:`, err);
+      }
+    }
+
+    // =============================================================================
+    // Relatório Diário Agroclimático & Envio por E-mail
+    // =============================================================================
+    let chartPrevisao = null;
+    let chartBalanco = null;
+    let currentReportData = null;
+    let currentReportPropId = null;
+
+    async function abrirModalRelatorioDiario(propertyId) {
+      currentReportPropId = propertyId;
+      abrirModal('modalDailyReport');
+
+      const loading = document.getElementById('reportLoading');
+      const body = document.getElementById('reportBody');
+      loading.classList.remove('hidden');
+      body.classList.add('hidden');
+
+      const token = localStorage.getItem('token');
+      try {
+        const res = await fetch(`${API_URL}/properties/${propertyId}/daily-report`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.error || 'Erro ao carregar dados do relatório');
+        }
+
+        currentReportData = data;
+
+        // Cabeçalho
+        document.getElementById('reportPropNome').textContent = data.propriedade.nome;
+        document.getElementById('reportPropLocal').textContent = `${data.propriedade.cidade} - ${data.propriedade.estado}`;
+        document.getElementById('reportPropArea').textContent = `${data.propriedade.areaHectares} ha`;
+        document.getElementById('reportDataEmissao').textContent = new Date(data.dataEmissao).toLocaleString('pt-BR', {
+          day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+
+        // KPIs de Hoje
+        document.getElementById('kpiTempMin').textContent = `${data.resumoHoje.tempMin}°C`;
+        document.getElementById('kpiTempMax').textContent = `${data.resumoHoje.tempMax}°C`;
+        document.getElementById('kpiChuva').textContent = `${data.resumoHoje.chuvaPrevistaMm} mm`;
+        document.getElementById('kpiEto').textContent = `${data.resumoHoje.etoMm} mm`;
+
+        const saldo = parseFloat((data.resumoHoje.chuvaPrevistaMm - data.resumoHoje.etoMm).toFixed(1));
+        const kpiSaldoEl = document.getElementById('kpiSaldo');
+        kpiSaldoEl.textContent = `${saldo > 0 ? '+' : ''}${saldo} mm`;
+        kpiSaldoEl.className = `text-xl sm:text-2xl font-black mt-1 ${saldo >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`;
+        document.getElementById('kpiSaldoDesc').textContent = saldo >= 0 ? 'Ganho hídrico favorável' : 'Déficit evaporativo diário';
+
+        // 1. Alertas
+        const alertasContainer = document.getElementById('reportAlertasContainer');
+        if (data.alertas && data.alertas.length > 0) {
+          alertasContainer.innerHTML = data.alertas.map(a => {
+            const isAlta = a.severidade === 'ALTA';
+            const bgClass = isAlta
+              ? 'bg-red-50 dark:bg-red-950/50 border-red-500 text-red-900 dark:text-red-200'
+              : 'bg-amber-50 dark:bg-amber-950/50 border-amber-500 text-amber-900 dark:text-amber-200';
+            const icon = isAlta ? 'fa-triangle-exclamation text-red-600' : 'fa-circle-exclamation text-amber-600';
+            const tipoFormatado = (a.tipo || '').replace(/_/g, ' ');
+            return `
+              <div class="flex items-start gap-3 p-3.5 rounded-xl border-l-4 ${bgClass} text-xs shadow-sm">
+                <i class="fa-solid ${icon} text-base mt-0.5"></i>
+                <div>
+                  <span class="font-bold tracking-wider uppercase text-[11px]">${tipoFormatado} (${a.severidade})</span>
+                  <p class="mt-0.5 text-xs font-medium">${a.mensagem}</p>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          alertasContainer.innerHTML = `
+            <div class="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs">
+              <i class="fa-solid fa-circle-check text-emerald-600 text-sm"></i>
+              <span><strong>Condições Estáveis:</strong> Nenhum alerta meteorológico crítico registrado para hoje.</span>
+            </div>
+          `;
+        }
+
+        // 2. Gráfico de Previsão Semanal
+        renderGraficoPrevisao(data.previsaoSemanal);
+
+        // 3. Select e Gráfico de Balanço Hídrico
+        const selectTalhao = document.getElementById('selectTalhaoGrafico');
+        if (data.talhoes && data.talhoes.length > 0) {
+          selectTalhao.innerHTML = data.talhoes.map((t, idx) => `
+            <option value="${idx}">${t.nomeTalhao}</option>
+          `).join('');
+          selectTalhao.style.display = 'block';
+          atualizarGraficoBalanco();
+        } else {
+          selectTalhao.innerHTML = '<option value="">Sem talhões cadastrados</option>';
+          selectTalhao.style.display = 'none';
+          if (chartBalanco) chartBalanco.destroy();
+        }
+
+        // 4. Tabela de Pulverização (12h)
+        const tableCorpo = document.getElementById('tablePulverizacaoCorpo');
+        if (data.pulverizacaoHoje && data.pulverizacaoHoje.length > 0) {
+          tableCorpo.innerHTML = data.pulverizacaoHoje.map(p => {
+            const hora = p.time.includes('T') ? p.time.split('T')[1].slice(0, 5) : p.time;
+            let badgeClass = 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+            let icon = 'fa-check';
+            if (p.status === 'ATENCAO') {
+              badgeClass = 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+              icon = 'fa-exclamation';
+            } else if (p.status === 'INADEQUADO') {
+              badgeClass = 'bg-red-100 dark:bg-red-950/80 text-red-800 dark:text-red-300 border-red-200 dark:border-red-800';
+              icon = 'fa-xmark';
+            }
+
+            return `
+              <tr class="hover:bg-slate-100/50 dark:hover:bg-slate-800/40 transition">
+                <td class="py-2.5 px-3 font-mono font-bold text-slate-700 dark:text-slate-200">${hora}</td>
+                <td class="py-2.5 px-3">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">
+                    <i class="fa-solid ${icon} text-[9px]"></i> ${p.status}
+                  </span>
+                </td>
+                <td class="py-2.5 px-3">${p.temperature}°C</td>
+                <td class="py-2.5 px-3">${p.relativeHumidity}%</td>
+                <td class="py-2.5 px-3">${p.windSpeed} km/h</td>
+                <td class="py-2.5 px-3 font-semibold text-emerald-600 dark:text-emerald-400">${p.deltaT}°C</td>
+                <td class="py-2.5 px-3 text-slate-500 dark:text-slate-400 text-[11px]">${p.motivo}</td>
+              </tr>
+            `;
+          }).join('');
+        } else {
+          tableCorpo.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-slate-400">Sem dados horários disponíveis para hoje.</td></tr>`;
+        }
+
+        // 5. Cards de Talhões
+        const talhoesCards = document.getElementById('reportTalhoesCards');
+        if (data.talhoes && data.talhoes.length > 0) {
+          talhoesCards.innerHTML = data.talhoes.map(t => {
+            const cultura = t.culturaAssociada ? `${t.culturaAssociada.cultura} (${t.culturaAssociada.estadioCadastrado})` : 'Sem cultura cadastrada';
+            const statusCritico = t.resumo.riscoSecaImediato;
+            return `
+              <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70">
+                <div class="flex justify-between items-start mb-1.5">
+                  <strong class="font-bold text-emerald-800 dark:text-emerald-400 text-xs">🌱 ${t.nomeTalhao}</strong>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusCritico ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300' : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'}">
+                    ${statusCritico ? 'Déficit Crítico' : 'Hídrico Normal'}
+                  </span>
+                </div>
+                <div class="text-[11px] space-y-0.5 text-slate-600 dark:text-slate-300">
+                  <div>Cultura: <strong>${cultura}</strong></div>
+                  <div>Solo: <span>${t.texturaSolo} (CAD: <strong>${t.cad} mm</strong>)</span></div>
+                  <div>Déficit Período: <strong class="text-amber-600">${t.resumo.deficitTotalPeriodo} mm</strong> | Excedente: <strong class="text-sky-600">${t.resumo.excedenteTotalPeriodo} mm</strong></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else {
+          talhoesCards.innerHTML = `<p class="text-xs text-slate-400 italic col-span-2">Nenhum talhão cadastrado nesta propriedade.</p>`;
+        }
+
+        loading.classList.add('hidden');
+        body.classList.remove('hidden');
+
+      } catch (err) {
+        console.error('[Relatório Diário] Erro:', err);
+        showToast(err.message, 'error');
+        fecharModal('modalDailyReport');
+      }
+    }
+
+    function renderGraficoPrevisao(previsaoSemanal) {
+      if (!previsaoSemanal || !previsaoSemanal.length) return;
+      const ctx = document.getElementById('chartPrevisaoSemanal');
+      if (!ctx) return;
+
+      if (chartPrevisao) {
+        chartPrevisao.destroy();
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
+
+      const labels = previsaoSemanal.map(d => {
+        const dateObj = new Date(d.date + 'T12:00:00Z');
+        return dateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' });
+      });
+
+      const chuvaData = previsaoSemanal.map(d => d.precipitationSum);
+      const tempMaxData = previsaoSemanal.map(d => d.temperatureMax);
+      const tempMinData = previsaoSemanal.map(d => d.temperatureMin);
+
+      chartPrevisao = new Chart(ctx, {
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Chuva (mm)',
+              data: chuvaData,
+              backgroundColor: 'rgba(2, 132, 199, 0.65)',
+              borderColor: '#0284c7',
+              borderWidth: 1,
+              borderRadius: 6,
+              yAxisID: 'yChuva',
+              order: 3,
+            },
+            {
+              type: 'line',
+              label: 'Temp. Máx (°C)',
+              data: tempMaxData,
+              borderColor: '#ef4444',
+              backgroundColor: 'rgba(239, 68, 68, 0.1)',
+              borderWidth: 2.5,
+              tension: 0.35,
+              pointRadius: 4,
+              pointBackgroundColor: '#ef4444',
+              yAxisID: 'yTemp',
+              order: 1,
+            },
+            {
+              type: 'line',
+              label: 'Temp. Mín (°C)',
+              data: tempMinData,
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              borderWidth: 2.5,
+              tension: 0.35,
+              pointRadius: 4,
+              pointBackgroundColor: '#3b82f6',
+              yAxisID: 'yTemp',
+              order: 2,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { color: textColor, font: { size: 11, family: 'Inter' } }
+            },
+            tooltip: {
+              padding: 10,
+              cornerRadius: 8,
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: { color: textColor, font: { size: 11 } }
+            },
+            yTemp: {
+              type: 'linear',
+              position: 'left',
+              grid: { color: gridColor },
+              ticks: { color: textColor, callback: v => `${v}°C`, font: { size: 10 } },
+              title: { display: true, text: 'Temperatura', color: textColor, font: { size: 10 } }
+            },
+            yChuva: {
+              type: 'linear',
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#0284c7', callback: v => `${v} mm`, font: { size: 10 } },
+              title: { display: true, text: 'Chuva', color: '#0284c7', font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    function atualizarGraficoBalanco() {
+      if (!currentReportData || !currentReportData.talhoes || !currentReportData.talhoes.length) return;
+      const select = document.getElementById('selectTalhaoGrafico');
+      const talhaoIdx = parseInt(select.value || '0', 10);
+      const talhao = currentReportData.talhoes[talhaoIdx];
+      if (!talhao) return;
+
+      const ctx = document.getElementById('chartBalancoSolo');
+      if (!ctx) return;
+
+      if (chartBalanco) {
+        chartBalanco.destroy();
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)';
+
+      const labels = talhao.balancoHistoricoEPrevisao.map(b => {
+        const dateObj = new Date(b.date + 'T12:00:00Z');
+        return dateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit' });
+      });
+
+      const armData = talhao.balancoHistoricoEPrevisao.map(b => b.armazenamento);
+      const cadLimit = talhao.balancoHistoricoEPrevisao.map(() => talhao.cad);
+      const criticalLimit = talhao.balancoHistoricoEPrevisao.map(() => parseFloat((talhao.cad * 0.35).toFixed(1)));
+
+      const printTalhaoLabel = document.getElementById('reportPrintTalhaoNome');
+      if (printTalhaoLabel) {
+        printTalhaoLabel.textContent = `Talhão em Análise: ${talhao.nomeTalhao}`;
+      }
+
+      chartBalanco = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Umidade do Solo (ARM mm)',
+              data: armData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              fill: true,
+              tension: 0.35,
+              borderWidth: 3,
+              pointRadius: 4,
+              pointBackgroundColor: '#10b981',
+            },
+            {
+              label: `Capacidade Máx (CAD ${talhao.cad} mm)`,
+              data: cadLimit,
+              borderColor: '#f59e0b',
+              borderDash: [6, 4],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false,
+            },
+            {
+              label: 'Limite Estresse Crítico (35%)',
+              data: criticalLimit,
+              borderColor: '#ef4444',
+              borderDash: [3, 3],
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { color: textColor, font: { size: 10, family: 'Inter' } }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: gridColor },
+              ticks: { color: textColor, font: { size: 11 } }
+            },
+            y: {
+              grid: { color: gridColor },
+              ticks: { color: textColor, callback: v => `${v} mm`, font: { size: 10 } },
+              title: { display: true, text: 'Água no Solo (mm)', color: textColor, font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    // Handlers de Impressão (Ajusta contraste preto no papel e atualiza rodapé)
+    window.addEventListener('beforeprint', () => {
+      if (currentReportData && currentReportData.propriedade) {
+        const rodapeEl = document.getElementById('reportPrintRodapeInfo');
+        if (rodapeEl) {
+          rodapeEl.textContent = `Fazenda: ${currentReportData.propriedade.nome} • Emitido em: ${new Date().toLocaleString('pt-BR')}`;
+        }
+      }
+
+      if (chartPrevisao) {
+        chartPrevisao.options.plugins.legend.labels.color = '#000000';
+        chartPrevisao.options.plugins.legend.labels.font = { weight: 'bold', size: 11, family: 'Inter' };
+        if (chartPrevisao.options.scales.x) {
+          chartPrevisao.options.scales.x.ticks.color = '#000000';
+          chartPrevisao.options.scales.x.ticks.font = { weight: 'bold' };
+        }
+        if (chartPrevisao.options.scales.yTemp) {
+          chartPrevisao.options.scales.yTemp.ticks.color = '#000000';
+          chartPrevisao.options.scales.yTemp.ticks.font = { weight: 'bold' };
+          chartPrevisao.options.scales.yTemp.title.color = '#000000';
+          chartPrevisao.options.scales.yTemp.title.font = { weight: 'bold' };
+        }
+        if (chartPrevisao.options.scales.yChuva) {
+          chartPrevisao.options.scales.yChuva.ticks.color = '#000000';
+          chartPrevisao.options.scales.yChuva.ticks.font = { weight: 'bold' };
+          chartPrevisao.options.scales.yChuva.title.color = '#000000';
+          chartPrevisao.options.scales.yChuva.title.font = { weight: 'bold' };
+        }
+        chartPrevisao.update('none');
+      }
+
+      if (chartBalanco) {
+        chartBalanco.options.plugins.legend.labels.color = '#000000';
+        chartBalanco.options.plugins.legend.labels.font = { weight: 'bold', size: 11, family: 'Inter' };
+        if (chartBalanco.options.scales.x) {
+          chartBalanco.options.scales.x.ticks.color = '#000000';
+          chartBalanco.options.scales.x.ticks.font = { weight: 'bold' };
+        }
+        if (chartBalanco.options.scales.y) {
+          chartBalanco.options.scales.y.ticks.color = '#000000';
+          chartBalanco.options.scales.y.ticks.font = { weight: 'bold' };
+          chartBalanco.options.scales.y.title.color = '#000000';
+          chartBalanco.options.scales.y.title.font = { weight: 'bold' };
+        }
+        chartBalanco.update('none');
+      }
+    });
+
+    window.addEventListener('afterprint', () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      if (chartPrevisao) {
+        chartPrevisao.options.plugins.legend.labels.color = textColor;
+        if (chartPrevisao.options.scales.x) chartPrevisao.options.scales.x.ticks.color = textColor;
+        if (chartPrevisao.options.scales.yTemp) {
+          chartPrevisao.options.scales.yTemp.ticks.color = textColor;
+          chartPrevisao.options.scales.yTemp.title.color = textColor;
+        }
+        chartPrevisao.update('none');
+      }
+
+      if (chartBalanco) {
+        chartBalanco.options.plugins.legend.labels.color = textColor;
+        if (chartBalanco.options.scales.x) chartBalanco.options.scales.x.ticks.color = textColor;
+        if (chartBalanco.options.scales.y) {
+          chartBalanco.options.scales.y.ticks.color = textColor;
+          chartBalanco.options.scales.y.title.color = textColor;
+        }
+        chartBalanco.update('none');
+      }
+    });
+
+    // Modal de Envio de E-mail
+    function abrirModalConfirmacaoEmail() {
+      if (!currentReportPropId) return;
+      document.getElementById('emailReportPropertyId').value = currentReportPropId;
+
+      const userRaw = localStorage.getItem('user');
+      const user = userRaw ? JSON.parse(userRaw) : {};
+      document.getElementById('inputDestinatarioEmail').value = user.email || '';
+
+      abrirModal('modalSendReportEmail');
+    }
+
+    async function confirmarEnvioEmail(event) {
+      event.preventDefault();
+      const token = localStorage.getItem('token');
+      const propId = document.getElementById('emailReportPropertyId').value;
+      const email = document.getElementById('inputDestinatarioEmail').value.trim();
+      const btn = document.getElementById('btnConfirmSendEmail');
+
+      if (!propId || !email) return;
+
+      try {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Enviando...';
+
+        const res = await fetch(`${API_URL}/properties/${propId}/send-daily-report-email`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ emailDestinatario: email })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.erro || data.detalhe || 'Falha ao disparar e-mail');
+        }
+
+        fecharModal('modalSendReportEmail');
+        showToast(`Boletim agroclimático enviado com sucesso para ${email}! 📧`, 'success');
+
+        if (data.previewUrl) {
+          console.log('[E-mail Preview (Ethereal)]:', data.previewUrl);
+        }
+
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-envelope"></i> Disparar E-mail';
+      }
+    }
+
+    // Inicialização da Página
+    document.addEventListener('DOMContentLoaded', () => {
+      updateThemeIcon();
+      checkSession();
+    });
+  </script>
 </body>
+
 </html>

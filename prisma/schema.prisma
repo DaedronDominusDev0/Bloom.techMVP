@@ -1,5 +1,5 @@
 datasource db {
-  provider = "sqlite" // Se for usar PostgreSQL, troque para "postgresql"
+  provider = "sqlite" // ou postgresql dependendo do ambiente
   url      = env("DATABASE_URL")
 }
 
@@ -8,43 +8,62 @@ generator client {
 }
 
 model Usuario {
-  id            String             @id @default(uuid())
-  nome          String
-  email         String             @unique
-  senhaHash     String
-  telefone      String?
-  tipo          String             @default("PRODUTOR") // PRODUTOR, TECNICO, ADMIN
-  criadoEm      DateTime           @default(now())
-  propriedades  PropriedadeRural[]
+  id           String             @id @default(uuid())
+  nome         String
+  email        String             @unique
+  senhaHash    String
+  telefone     String?
+  tipo         String             @default("PRODUTOR")
+  criadoEm     DateTime           @default(now())
+  propriedades PropriedadeRural[]
 
   @@map("usuarios")
 }
 
 model PropriedadeRural {
-  id            String            @id @default(uuid())
-  nome          String
-  latitude      Float
-  longitude     Float
-  areaHectares  Float
-  cidade        String
-  estado        String
-  usuarioId     String
-  usuario       Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  culturas      CulturaAgricola[]
-  criadoEm      DateTime          @default(now())
+  id           String            @id @default(uuid())
+  nome         String
+  latitude     Float
+  longitude    Float
+  areaHectares Float
+  cidade       String
+  estado       String
+  usuarioId    String
+  criadoEm     DateTime          @default(now())
+  usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  culturas     CulturaAgricola[]
+  talhoes      Talhao[]
 
   @@map("propriedades_rurais")
 }
 
+model Talhao {
+  id            String            @id @default(uuid())
+  nome          String
+  areaHectares  Float
+  texturaSolo   String            @default("MEDIO") // ARENOSO, MEDIO, ARGILOSO
+  cadPadrao     Float             @default(60.0)   // Capacidade de Água Disponível (mm)
+  geometriaJson String?                            // String contendo o GeoJSON (Polygon / MultiPolygon)
+  propriedadeId String
+  criadoEm      DateTime          @default(now())
+  atualizadoEm  DateTime          @updatedAt
+  propriedade   PropriedadeRural  @relation(fields: [propriedadeId], references: [id], onDelete: Cascade)
+  culturas      CulturaAgricola[]
+
+  @@map("talhoes")
+}
+
 model CulturaAgricola {
-  id                    String           @id @default(uuid())
+  id                    String            @id @default(uuid())
   propriedadeId         String
-  propriedade           PropriedadeRural @relation(fields: [propriedadeId], references: [id], onDelete: Cascade)
-  tipo                  String           // SOJA, MILHO
-  estadioAtual          String           // ex: R1, VT
-  produtividadeEsperada Float            // sacas/ha
+  talhaoId              String?
+  tipo                  String            // SOJA, MILHO
+  estadioAtual          String            // VE, V4, R1, R5
+  produtividadeEsperada Float
   dataPlantio           DateTime
-  atualizadoEm          DateTime         @updatedAt
+  atualizadoEm          DateTime          @updatedAt
+  propriedade           PropriedadeRural  @relation(fields: [propriedadeId], references: [id], onDelete: Cascade)
+  talhao                Talhao?           @relation(fields: [talhaoId], references: [id], onDelete: SetNull)
 
   @@map("culturas_agricolas")
 }
