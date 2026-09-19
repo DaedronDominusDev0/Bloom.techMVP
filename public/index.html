@@ -1338,6 +1338,18 @@
       return client;
     }
 
+    function getServices() {
+      const services = window.ClimaSafra?.services;
+
+      if (!services) {
+        throw new Error(
+          'Os serviços do Clima Safra ainda não foram inicializados.'
+        );
+      }
+
+      return services;
+    }
+
     // Estado da Aplicação
     const appState = {
       map: null,
@@ -1765,8 +1777,8 @@
       const statArea = document.getElementById('statAreaTotal');
 
       try {
-        const apiRequest = getApiClient();
-        const data = await apiRequest('/properties');
+        const { properties } = getServices();
+        const data = await properties.list();
 
         const list = Array.isArray(data) ? data : [];
         appState.properties = list;
@@ -2021,7 +2033,6 @@
     // Criar Nova Propriedade
     async function handleCreateProperty(e) {
       e.preventDefault();
-      const token = localStorage.getItem('token');
       const btn = document.getElementById('btnSubmitProp');
 
       const payload = {
@@ -2042,19 +2053,8 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Cadastrando...';
 
-        const res = await fetch(`${API_URL}/properties`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.erro || data.error || 'Falha ao salvar propriedade');
-        }
+        const { properties } = getServices();
+        const data = await properties.create(payload);
 
         showToast(`Fazenda "${data.nome}" cadastrada com sucesso! 🌱`, 'success');
         document.getElementById('propertyForm').reset();
@@ -2074,7 +2074,6 @@
     // Atualizar Propriedade
     async function handleUpdateProperty(e) {
       e.preventDefault();
-      const token = localStorage.getItem('token');
       const id = document.getElementById('editPropertyId').value;
 
       const payload = {
@@ -2085,19 +2084,8 @@
       };
 
       try {
-        const res = await fetch(`${API_URL}/properties/${id}`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.erro || data.error || 'Falha ao atualizar propriedade');
-        }
+        const { properties } = getServices();
+        const data = await properties.update(id, payload);
 
         showToast(`Fazenda "${data.nome}" atualizada! 🌱`, 'success');
         fecharModal('modalEditProperty');
@@ -2110,16 +2098,9 @@
     // Excluir Propriedade
     async function excluirPropriedade(id) {
       if (!confirm('Deseja realmente remover esta fazenda e todas as culturas ligadas a ela?')) return;
-      const token = localStorage.getItem('token');
-
       try {
-        const res = await fetch(`${API_URL}/properties/${id}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.erro || 'Falha ao remover propriedade');
+        const { properties } = getServices();
+        await properties.remove(id);
 
         showToast('Fazenda removida com sucesso.', 'info');
         loadProperties();
@@ -2131,7 +2112,6 @@
     // Criar Nova Cultura
     async function handleCreateCrop(e) {
       e.preventDefault();
-      const token = localStorage.getItem('token');
       const propertyId = document.getElementById('cropPropertyId').value;
 
       const payload = {
@@ -2142,19 +2122,8 @@
       };
 
       try {
-        const res = await fetch(`${API_URL}/crops/propriedade/${propertyId}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.erro || data.error || 'Falha ao cadastrar cultura');
-        }
+        const { crops } = getServices();
+        const data = await crops.create(propertyId, payload);
 
         showToast(`Cultura "${data.tipo}" adicionada com sucesso! 🌾`, 'success');
         fecharModal('modalAddCrop');
@@ -2170,20 +2139,11 @@
       if (!novoEstadio || novoEstadio.trim() === '' || novoEstadio.trim().toUpperCase() === estadioAtual) {
         return;
       }
-      const token = localStorage.getItem('token');
-
       try {
-        const res = await fetch(`${API_URL}/crops/${cropId}`, {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ estadioAtual: novoEstadio.trim().toUpperCase() })
+        const { crops } = getServices();
+        await crops.update(cropId, {
+          estadioAtual: novoEstadio.trim().toUpperCase()
         });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.erro || 'Falha ao atualizar estádio');
 
         showToast('Estádio fenológico atualizado! 🌱', 'success');
         loadProperties();
@@ -2195,16 +2155,9 @@
     // Excluir Cultura
     async function excluirCultura(cropId) {
       if (!confirm('Deseja realmente excluir esta cultura/talhão?')) return;
-      const token = localStorage.getItem('token');
-
       try {
-        const res = await fetch(`${API_URL}/crops/${cropId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.erro || 'Falha ao remover cultura');
+        const { crops } = getServices();
+        await crops.remove(cropId);
 
         showToast('Cultura removida com sucesso.', 'info');
         loadProperties();
@@ -2412,7 +2365,6 @@
 
     async function handleCreateTalhao(e) {
       e.preventDefault();
-      const token = localStorage.getItem('token');
       const propertyId = document.getElementById('talhaoPropertyId').value;
       const btn = document.getElementById('btnSubmitTalhao');
       const geomStr = document.getElementById('talhaoGeometriaJson').value.trim();
@@ -2429,19 +2381,8 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Salvando...';
 
-        const res = await fetch(`${API_URL}/fields/propriedade/${propertyId}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.erro || data.detalhes?.[0]?.message || 'Falha ao cadastrar talhão');
-        }
+        const { fields } = getServices();
+        const data = await fields.create(propertyId, payload);
 
         showToast(`Talhão "${data.nome}" cadastrado com sucesso! 🌱`, 'success');
         fecharModal('modalAddTalhao');
@@ -2459,16 +2400,9 @@
 
     async function excluirTalhao(talhaoId) {
       if (!confirm('Deseja realmente remover este talhão? Todas as culturas vinculadas a ele ficarão sem talhão associado.')) return;
-      const token = localStorage.getItem('token');
-
       try {
-        const res = await fetch(`${API_URL}/fields/${talhaoId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.erro || 'Falha ao remover talhão');
+        const { fields } = getServices();
+        await fields.remove(talhaoId);
 
         showToast('Talhão removido com sucesso.', 'info');
         loadProperties();
