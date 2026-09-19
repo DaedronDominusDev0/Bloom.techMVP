@@ -22,6 +22,12 @@ export interface DailyTrafficRecommendation {
     recomendacao: string;
 }
 
+export interface SprayWindow {
+    inicio: string;
+    fim: string;
+    duracaoHoras: number;
+}
+
 export interface OperationalWindowsReport {
     propriedadeId: string;
     nomePropriedade: string;
@@ -29,6 +35,9 @@ export interface OperationalWindowsReport {
         latitude: number;
         longitude: number;
     };
+    atualizadoEm: string;
+    condicaoAtual: HourlySprayRecommendation | null;
+    proximaJanelaFavoravel: SprayWindow | null;
     janelasPulverizacaoProximas24h: HourlySprayRecommendation[];
     janelasTrafegoProximos7Dias: DailyTrafficRecommendation[];
 }
@@ -43,6 +52,50 @@ export class OperationalWindowService {
     private calculateDeltaT(temp: number, dewPoint: number): number {
         const delta = (temp - dewPoint) * 0.66;
         return parseFloat(Math.max(0, delta).toFixed(1));
+    }
+
+    private getCurrentHourKey(timezone: string): string {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            hourCycle: 'h23',
+            timeZone: timezone,
+        }).formatToParts(new Date());
+
+        const values = Object.fromEntries(
+            parts.map((part) => [part.type, part.value])
+        );
+
+        return `${values.year}-${values.month}-${values.day}T${values.hour}:00`;
+    }
+
+    private findNextFavorableWindow(
+        recommendations: HourlySprayRecommendation[]
+    ): SprayWindow | null {
+        const startIndex = recommendations.findIndex(
+            (recommendation) => recommendation.status === 'ADEQUADO'
+        );
+
+        if (startIndex === -1) {
+            return null;
+        }
+
+        let endIndex = startIndex;
+
+        while (
+            endIndex + 1 < recommendations.length &&
+            recommendations[endIndex + 1].status === 'ADEQUADO'
+        ) {
+            endIndex += 1;
+        }
+
+        return {
+            inicio: recommendations[startIndex].time,
+            fim: recommendations[endIndex].time,
+            duracaoHoras: endIndex - startIndex + 1,
+        };
     }
 
     private evaluateHourlySpray(record: HourlyWeatherRecord): HourlySprayRecommendation {
@@ -144,11 +197,16 @@ export class OperationalWindowService {
         }
 
         const weather = await this.weatherService.getForecast(propriedade.latitude, propriedade.longitude);
+        const currentHourKey = this.getCurrentHourKey(weather.timezone);
 
         // Tipagem explícita adicionada para h, d e idx
         const next24Hours = weather.hourly
+            .filter((h: HourlyWeatherRecord) => h.time >= currentHourKey)
             .slice(0, 24)
             .map((h: HourlyWeatherRecord) => this.evaluateHourlySpray(h));
+
+        const condicaoAtual = next24Hours[0] ?? null;
+        const proximaJanelaFavoravel = this.findNextFavorableWindow(next24Hours);
 
         const next7DaysTraffic = weather.daily.map((d: DailyWeatherRecord, idx: number) =>
             this.evaluateDailyTraffic(d, idx, weather.daily)
@@ -161,6 +219,9 @@ export class OperationalWindowService {
                 latitude: propriedade.latitude,
                 longitude: propriedade.longitude,
             },
+            atualizadoEm: new Date().toISOString(),
+            condicaoAtual,
+            proximaJanelaFavoravel,
             janelasPulverizacaoProximas24h: next24Hours,
             janelasTrafegoProximos7Dias: next7DaysTraffic,
         };

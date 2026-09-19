@@ -3093,14 +3093,9 @@
     // Janelas Operacionais nos Cards (Pulverização 24h & Tráfego de Máquinas)
     // =============================================================================
     async function carregarJanelasOperacionaisCard(propertyId) {
-      const token = localStorage.getItem('token');
       try {
-        const res = await fetch(`${API_URL}/properties/${propertyId}/operational-windows`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        if (!res.ok) return;
-        const data = await res.json();
+        const { agroclimate } = getServices();
+        const data = await agroclimate.getOperationalWindows(propertyId);
 
         // 1. Janela de Aplicação (Próximas 24h em formato semáforo)
         const timelineEl = document.getElementById(`opTimeline_${propertyId}`);

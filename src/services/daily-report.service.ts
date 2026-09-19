@@ -76,6 +76,9 @@ export class DailyReportService {
             },
             alertas,
             pulverizacaoHoje: operational.janelasPulverizacaoProximas24h.slice(0, 12), // próximas 12h
+            operacaoAtual: operational.condicaoAtual,
+            proximaJanelaPulverizacao: operational.proximaJanelaFavoravel,
+            dadosAtualizadosEm: operational.atualizadoEm,
             previsaoSemanal: weather.daily,
             talhoes: balancoTalhoes,
         };
