@@ -62,7 +62,10 @@ export async function apiRequest(
 
     if (!response.ok) {
       throw new ApiError(
-        data?.erro || data?.mensagem || `Erro HTTP ${response.status}`,
+        data?.erro ||
+          data?.mensagem ||
+          data?.error ||
+          `Erro HTTP ${response.status}`,
         response.status,
         data
       );

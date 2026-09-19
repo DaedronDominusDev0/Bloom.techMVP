@@ -1322,8 +1322,21 @@
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
 
   <!-- Lógica da Aplicação -->
+  <script type="module" src="/js/bootstrap.js"></script>
   <script>
     const API_URL = 'http://localhost:3333/v1';
+
+    function getApiClient() {
+      const client = window.ClimaSafra?.api?.request;
+
+      if (!client) {
+        throw new Error(
+          'O cliente da API do Clima Safra ainda não foi inicializado.'
+        );
+      }
+
+      return client;
+    }
 
     // Estado da Aplicação
     const appState = {
@@ -1718,16 +1731,12 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Entrando...';
 
-        const res = await fetch(`${API_URL}/auth/login`, {
+        const apiRequest = getApiClient();
+        const data = await apiRequest('/auth/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, senha })
+          authenticated: false,
+          body: { email, senha }
         });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.erro || data.error || 'Credenciais inválidas');
-        }
 
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.usuario));
@@ -1751,20 +1760,13 @@
 
     // Carregar Lista de Propriedades e Culturas
     async function loadProperties() {
-      const token = localStorage.getItem('token');
       const container = document.getElementById('propertiesList');
       const statCount = document.getElementById('statPropCount');
       const statArea = document.getElementById('statAreaTotal');
 
       try {
-        const res = await fetch(`${API_URL}/properties`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.erro || data.error || 'Falha ao buscar propriedades');
-        }
+        const apiRequest = getApiClient();
+        const data = await apiRequest('/properties');
 
         const list = Array.isArray(data) ? data : [];
         appState.properties = list;
