@@ -1,11 +1,12 @@
 datasource db {
-  provider = "sqlite" // ou postgresql dependendo do ambiente
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 generator client {
   provider = "prisma-client-js"
 }
+
 
 model Usuario {
   id           String             @id @default(uuid())

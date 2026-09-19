@@ -8,16 +8,16 @@
     "start": "node dist/server.js"
   },
   "dependencies": {
-    "@prisma/client": "5.22.0",
+    "@prisma/client": "^5.22.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
-    "dotenv": "^17.3.1",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
+    "dotenv": "^17.4.2",
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.6.0",
     "nodemailer": "^10.0.1",
     "prisma": "5.22.0",
-    "zod": "^3.24.2"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -29,5 +29,18 @@
     "@types/nodemailer": "^8.0.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2"
-  }
+  },
+  "description": "Plataforma e API integrada para produtores e engenheiros agrônomos, focada em monitoramento climático de precisão, gestão territorial de talhões, balanço hídrico sequencial diário, acompanhamento fenológico por Graus-Dia Acumulados (GDA) e janelas operacionais de pulverização.",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/casaube/clima_safra.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/casaube/clima_safra/issues"
+  },
+  "homepage": "https://github.com/casaube/clima_safra#readme"
 }
