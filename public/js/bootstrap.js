@@ -6,6 +6,7 @@ import { PropertyService } from './services/property.service.js';
 import { CropService } from './services/crop.service.js';
 import { FieldService } from './services/field.service.js';
 import { AgroclimateService } from './services/agroclimate.service.js';
+import { AuthService } from './services/auth.service.js';
 import { MobileShell } from './ui/mobile-shell.js';
 
 window.ClimaSafra = window.ClimaSafra || {};
@@ -16,6 +17,7 @@ window.ClimaSafra.api = Object.freeze({
 });
 
 window.ClimaSafra.services = Object.freeze({
+  auth: AuthService,
   properties: PropertyService,
   crops: CropService,
   fields: FieldService,

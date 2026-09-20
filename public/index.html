@@ -417,15 +417,15 @@
     <!-- Notificações Toast -->
     <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Seção 1: Autenticação (Login) -->
+    <!-- Seção 1: Autenticação -->
     <section id="authSection"
-      class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 rounded-2xl shadow-sm max-w-lg mx-auto transition-colors">
-      <div class="text-center mb-6">
+      class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-8 rounded-2xl shadow-sm max-w-lg mx-auto transition-colors">
+      <div id="authHeader" class="text-center mb-6">
         <div
           class="w-12 h-12 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 rounded-full flex items-center justify-center text-2xl mx-auto mb-3">
           <i class="fa-solid fa-lock"></i>
         </div>
-        <h2 class="text-xl font-bold font-heading text-emerald-900 dark:text-emerald-400">Acesse sua Conta</h2>
+        <h2 class="text-xl font-bold font-heading text-emerald-900 dark:text-emerald-400">Acesse sua conta</h2>
         <p class="text-sm text-slate-500 dark:text-slate-400">Entre para gerenciar suas fazendas e talhões de cultivo
         </p>
       </div>
@@ -436,28 +436,81 @@
             <i class="fa-solid fa-envelope text-emerald-600"></i> E-mail
           </label>
           <input id="email" type="email" required
+            autocomplete="email"
             class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition"
-            value="carlos@fazenda.com.br" />
+          />
         </div>
         <div>
           <label class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">
             <i class="fa-solid fa-key text-emerald-600"></i> Senha
           </label>
           <input id="senha" type="password" required
+            minlength="6" autocomplete="current-password"
             class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition"
-            value="123456" />
+          />
         </div>
-
-        <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
-          <span><i class="fa-solid fa-circle-check mr-1.5 text-emerald-600"></i> Conta Teste: <strong>carlos@fazenda.com.br</strong> / <strong>123456</strong></span>
-          <button type="button" onclick="preencherDemo('carlos@fazenda.com.br', '123456')" class="font-bold underline hover:text-emerald-900 dark:hover:text-emerald-100">Preencher</button>
-        </div>
-
         <button type="submit" id="btnLoginSubmit"
           class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition shadow-md flex items-center justify-center gap-2">
-          <span>Entrar na Plataforma</span>
+          <span>Entrar</span>
           <i class="fa-solid fa-arrow-right"></i>
         </button>
+        <div class="text-center pt-1">
+          <p class="text-sm text-slate-500 dark:text-slate-400">Ainda não tem conta?</p>
+          <button type="button" onclick="showRegisterForm()"
+            class="mt-1 font-bold text-emerald-700 dark:text-emerald-400 hover:underline">Criar conta</button>
+        </div>
+      </form>
+
+      <form id="registerForm" onsubmit="handleRegister(event)" class="hidden space-y-4" novalidate>
+        <button type="button" onclick="showLoginForm()"
+          class="text-sm font-bold text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-2">
+          <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Entrar
+        </button>
+        <div>
+          <label for="registerNome" class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">Nome</label>
+          <input id="registerNome" name="nome" type="text" required minlength="3" autocomplete="name"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition" />
+        </div>
+        <div>
+          <label for="registerEmail" class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">E-mail</label>
+          <input id="registerEmail" name="email" type="email" required autocomplete="email"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition" />
+        </div>
+        <div>
+          <label for="registerTelefone" class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">Telefone <span class="font-normal text-slate-400">(opcional)</span></label>
+          <input id="registerTelefone" name="telefone" type="tel" autocomplete="tel"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition" />
+        </div>
+        <fieldset>
+          <legend class="block text-sm font-semibold mb-2 text-slate-700 dark:text-slate-300">Perfil</legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 rounded-xl p-3 cursor-pointer has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 dark:has-[:checked]:bg-emerald-950/40">
+              <input type="radio" name="tipo" value="PRODUTOR" checked class="accent-emerald-600" />
+              <span class="text-sm font-semibold">Produtor rural</span>
+            </label>
+            <label class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 rounded-xl p-3 cursor-pointer has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 dark:has-[:checked]:bg-emerald-950/40">
+              <input type="radio" name="tipo" value="TECNICO" class="accent-emerald-600" />
+              <span class="text-sm font-semibold">Técnico / Agrônomo</span>
+            </label>
+          </div>
+        </fieldset>
+        <div>
+          <label for="registerSenha" class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">Senha</label>
+          <input id="registerSenha" name="senha" type="password" required minlength="6" autocomplete="new-password"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition" />
+        </div>
+        <div>
+          <label for="registerConfirmarSenha" class="block text-sm font-semibold mb-1 text-slate-700 dark:text-slate-300">Confirmar senha</label>
+          <input id="registerConfirmarSenha" name="confirmarSenha" type="password" required minlength="6" autocomplete="new-password"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-600 transition" />
+        </div>
+        <button type="submit" id="btnRegisterSubmit"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-semibold py-3 rounded-xl transition shadow-md flex items-center justify-center gap-2">
+          <span>Criar conta</span><i class="fa-solid fa-user-plus" aria-hidden="true"></i>
+        </button>
+        <p class="text-center text-sm text-slate-500 dark:text-slate-400">Já possui conta?
+          <button type="button" onclick="showLoginForm()" class="font-bold text-emerald-700 dark:text-emerald-400 hover:underline">Entrar</button>
+        </p>
       </form>
       <p id="authMessage" class="mt-4 text-sm text-center font-medium"></p>
     </section>
@@ -1960,12 +2013,39 @@
       }
     }
 
-    function preencherDemo(email = 'carlos@fazenda.com.br', senha = '123456') {
-      const emailEl = document.getElementById('email');
-      const senhaEl = document.getElementById('senha');
-      if (emailEl) emailEl.value = email;
-      if (senhaEl) senhaEl.value = senha;
-      showToast('Credenciais de teste preenchidas! Clique em Entrar.', 'info');
+    function setAuthMessage(message = '', type = 'error') {
+      const messageElement = document.getElementById('authMessage');
+      messageElement.textContent = message;
+      messageElement.className = `mt-4 text-sm text-center font-medium ${type === 'success'
+        ? 'text-emerald-700 dark:text-emerald-400'
+        : 'text-red-600 dark:text-red-400'}`;
+    }
+
+    function showLoginForm({ email = '', message = '', messageType = 'error' } = {}) {
+      document.getElementById('loginForm').classList.remove('hidden');
+      document.getElementById('registerForm').classList.add('hidden');
+      document.getElementById('authHeader').classList.remove('hidden');
+      if (email) document.getElementById('email').value = email;
+      document.getElementById('senha').value = '';
+      setAuthMessage(message, messageType);
+      document.getElementById('email').focus();
+    }
+
+    function showRegisterForm() {
+      document.getElementById('loginForm').classList.add('hidden');
+      document.getElementById('registerForm').classList.remove('hidden');
+      document.getElementById('authHeader').classList.add('hidden');
+      setAuthMessage('');
+      document.getElementById('registerNome').focus();
+    }
+
+    function applyAuthenticatedSession(data) {
+      if (!data?.token || !data?.usuario) {
+        throw new Error('A resposta de autenticação está incompleta. Tente novamente.');
+      }
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.usuario));
+      checkSession();
     }
 
     async function handleLogin(e) {
@@ -1979,24 +2059,63 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Entrando...';
 
-        const apiRequest = getApiClient();
-        const data = await apiRequest('/auth/login', {
-          method: 'POST',
-          authenticated: false,
-          body: { email, senha }
-        });
-
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.usuario));
+        setAuthMessage('');
+        const { auth } = getServices();
+        const data = await auth.login({ email, senha });
+        applyAuthenticatedSession(data);
         showToast('Login realizado com sucesso! 🌱', 'success');
-        checkSession();
       } catch (err) {
-        msg.className = 'mt-4 text-sm text-center font-medium text-red-600 dark:text-red-400';
-        msg.textContent = err.message;
+        setAuthMessage(err.message);
         showToast(err.message, 'error');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<span>Entrar na Plataforma</span> <i class="fa-solid fa-arrow-right"></i>';
+        btn.innerHTML = '<span>Entrar</span> <i class="fa-solid fa-arrow-right"></i>';
+      }
+    }
+
+    async function handleRegister(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const formData = new FormData(form);
+      const nome = String(formData.get('nome') || '').trim();
+      const email = String(formData.get('email') || '').trim();
+      const telefone = String(formData.get('telefone') || '').trim();
+      const senha = String(formData.get('senha') || '');
+      const confirmarSenha = String(formData.get('confirmarSenha') || '');
+      const tipo = String(formData.get('tipo') || '');
+      const button = document.getElementById('btnRegisterSubmit');
+
+      if (nome.length < 3) return setAuthMessage('Nome deve ter ao menos 3 caracteres.');
+      if (!email || !form.elements.email.checkValidity()) return setAuthMessage('Informe um e-mail válido.');
+      if (senha.length < 6) return setAuthMessage('Senha deve ter no mínimo 6 caracteres.');
+      if (senha !== confirmarSenha) return setAuthMessage('As senhas não coincidem.');
+      if (!['PRODUTOR', 'TECNICO'].includes(tipo)) return setAuthMessage('Selecione um perfil válido.');
+
+      const payload = { nome, email, senha, tipo };
+      if (telefone) payload.telefone = telefone;
+
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Criando conta...';
+      setAuthMessage('');
+      try {
+        const { auth } = getServices();
+        await auth.register(payload);
+        try {
+          const session = await auth.login({ email, senha });
+          applyAuthenticatedSession(session);
+          showToast('Conta criada com sucesso! Bem-vindo ao Clima Safra.', 'success');
+        } catch (_loginError) {
+          showLoginForm({
+            email,
+            message: 'Conta criada com sucesso. Faça login para continuar.',
+            messageType: 'success',
+          });
+        }
+      } catch (error) {
+        setAuthMessage(error.message || 'Não foi possível criar a conta.');
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<span>Criar conta</span><i class="fa-solid fa-user-plus" aria-hidden="true"></i>';
       }
     }
 
@@ -2282,6 +2401,14 @@
         }
       } catch (err) {
         console.error('[Propriedades] Erro ao carregar:', err);
+        if (err?.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          document.getElementById('userBadge').classList.add('hidden');
+          syncResponsiveShell();
+          showLoginForm();
+          return;
+        }
         container.innerHTML = `<p class="text-red-500 text-sm">Erro ao carregar lista de fazendas: ${err.message}</p>`;
       }
     }
