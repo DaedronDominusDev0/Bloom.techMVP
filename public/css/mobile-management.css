@@ -81,6 +81,14 @@
     box-shadow: 0 8px 20px rgba(4, 120, 87, 0.18);
   }
 
+  .mobile-primary-action:disabled {
+    border-color: #a7b8ae;
+    background: #a7b8ae;
+    box-shadow: none;
+    cursor: not-allowed;
+    opacity: 0.72;
+  }
+
   .mobile-management-back {
     margin: -0.35rem 0 0.8rem -0.55rem;
     border: 0;
@@ -328,6 +336,187 @@
     box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
   }
 
+  .mobile-form-fieldset {
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  .mobile-form-fieldset legend {
+    margin-bottom: 0.45rem;
+    color: #405548;
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+
+  .mobile-soil-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .mobile-soil-option {
+    position: relative;
+    min-width: 0;
+  }
+
+  .mobile-soil-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-soil-option span {
+    display: flex;
+    min-height: 5rem;
+    align-items: flex-start;
+    justify-content: center;
+    flex-direction: column;
+    border: 1px solid #cad9cf;
+    border-radius: 0.85rem;
+    padding: 0.65rem;
+    background: #fff;
+    color: #405548;
+  }
+
+  .mobile-soil-option small,
+  .mobile-choice-row small {
+    display: block;
+    margin-top: 0.2rem;
+    color: #718077;
+    font-size: 0.62rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .mobile-soil-option input:checked + span {
+    border-color: #059669;
+    background: #ecfdf5;
+    color: #065f46;
+    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.1);
+  }
+
+  .mobile-soil-option input:focus-visible + span {
+    outline: 3px solid rgba(5, 150, 105, 0.22);
+    outline-offset: 2px;
+  }
+
+  .mobile-cad-options {
+    display: grid;
+    gap: 0.5rem;
+    border-radius: 0.95rem;
+    padding: 0.75rem;
+    background: #f5f8f6;
+  }
+
+  .mobile-choice-row {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.65rem;
+    color: #405548;
+    font-size: 0.74rem;
+    font-weight: 750;
+  }
+
+  .mobile-choice-row input {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: 0 0 auto;
+    accent-color: #059669;
+  }
+
+  .mobile-choice-row input:disabled + span {
+    opacity: 0.5;
+  }
+
+  .mobile-custom-cad:not([hidden]) {
+    display: grid;
+    margin-top: 0.2rem;
+  }
+
+  .mobile-form-help {
+    margin: 0.1rem 0 0;
+    color: #607268;
+    font-size: 0.66rem;
+    line-height: 1.45;
+  }
+
+  .mobile-detail-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .mobile-detail-title-row > div:first-child {
+    min-width: 0;
+  }
+
+  .mobile-field-actions-menu {
+    position: relative;
+    flex: 0 0 auto;
+  }
+
+  .mobile-field-actions-menu summary {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    border: 1px solid #cad9cf;
+    border-radius: 0.85rem;
+    background: #fff;
+    color: #405548;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .mobile-field-actions-menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobile-field-actions-menu > div {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    right: 0;
+    z-index: 20;
+    display: grid;
+    width: 11rem;
+    overflow: hidden;
+    border: 1px solid #d6e3da;
+    border-radius: 0.85rem;
+    background: #fff;
+    box-shadow: 0 14px 35px rgba(15, 55, 35, 0.18);
+  }
+
+  .mobile-field-actions-menu:not([open]) > div {
+    display: none;
+  }
+
+  .mobile-field-actions-menu button {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.55rem;
+    border: 0;
+    border-bottom: 1px solid #edf2ee;
+    padding: 0 0.8rem;
+    background: transparent;
+    color: #405548;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-align: left;
+  }
+
+  .mobile-field-actions-menu button:last-child {
+    border-bottom: 0;
+  }
+
+  .mobile-field-actions-menu button.is-danger {
+    color: #b91c1c;
+  }
+
   .mobile-form-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 5rem;
@@ -503,10 +692,43 @@
   .dark .mobile-dialog-close,
   .dark .mobile-secondary-button,
   .dark .mobile-form-field input,
-  .dark .mobile-form-field select {
+  .dark .mobile-form-field select,
+  .dark .mobile-soil-option span,
+  .dark .mobile-field-actions-menu summary,
+  .dark .mobile-field-actions-menu > div {
     border-color: #315141;
     background: #10261b;
     color: #ecfdf5;
+  }
+
+  .dark .mobile-soil-option input:checked + span {
+    border-color: #34d399;
+    background: #063d2a;
+    color: #d1fae5;
+  }
+
+  .dark .mobile-cad-options {
+    background: #10261b;
+  }
+
+  .dark .mobile-form-fieldset legend,
+  .dark .mobile-choice-row,
+  .dark .mobile-field-actions-menu button {
+    color: #d1fae5;
+  }
+
+  .dark .mobile-soil-option small,
+  .dark .mobile-choice-row small,
+  .dark .mobile-form-help {
+    color: #9eb0a5;
+  }
+
+  .dark .mobile-field-actions-menu button {
+    border-color: #294436;
+  }
+
+  .dark .mobile-field-actions-menu button.is-danger {
+    color: #fca5a5;
   }
 
   .dark .mobile-form-field,

@@ -1,8 +1,10 @@
 import { createMobilePropertiesManager } from './mobile-properties.js';
 import { createMobileCropsManager } from './mobile-crops.js';
+import { createMobileFieldsManager } from './mobile-fields.js';
 
 let propertiesManager = null;
 let cropsManager = null;
+let fieldsManager = null;
 
 const mobileState = {
   activeView: 'home',
@@ -369,6 +371,7 @@ function renderFieldLoadingCard(field) {
     <article class="mobile-field-card mobile-field-skeleton" aria-label="Atualizando balanço hídrico de ${escapeHtml(field.nome)}">
       <div class="mobile-field-name">${escapeHtml(field.nome)}</div>
       <div class="mobile-field-meta">Atualizando balanço hídrico...</div>
+      <button type="button" class="mobile-field-open" data-mobile-field-open="${escapeHtml(field.id)}">Ver detalhes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
     </article>
   `;
 }
@@ -383,6 +386,9 @@ function renderFieldErrorCard(field) {
         ${error?.status ? `<div>Erro ${escapeHtml(error.status)}</div>` : ''}
         <button type="button" class="mobile-inline-action" data-mobile-field-retry="${escapeHtml(field.id)}">
           <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tentar novamente
+        </button>
+        <button type="button" class="mobile-field-open" data-mobile-field-open="${escapeHtml(field.id)}">
+          Ver detalhes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
       </div>
     </article>
@@ -479,18 +485,43 @@ function renderFieldChart(waterBalance) {
   });
 }
 
+function renderFieldDetailHero(field, crop = null, statusMarkup = '') {
+  return `
+    <div class="mobile-detail-hero">
+      <div class="mobile-detail-title-row">
+        <div>
+          <p class="mobile-eyebrow">Diagnóstico do talhão</p>
+          <h2 class="mobile-view-title">${escapeHtml(field.nome)}</h2>
+          <p class="mobile-view-copy">
+            ${crop ? `${escapeHtml(crop.cultura)}${crop.estadioCadastrado ? ` · ${escapeHtml(crop.estadioCadastrado)}` : ''}` : 'Sem cultura ativa'}
+            · ${formatNumber(field.areaHectares, ' ha')}
+          </p>
+        </div>
+        <details class="mobile-field-actions-menu">
+          <summary aria-label="Gerenciar ${escapeHtml(field.nome)}"><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></summary>
+          <div>
+            <button type="button" data-mobile-field-edit="${escapeHtml(field.id)}" aria-label="Editar talhão ${escapeHtml(field.nome)}" title="Editar talhão"><i class="fa-solid fa-pen"></i> <span>Editar talhão</span></button>
+            <button type="button" class="is-danger" data-mobile-field-delete="${escapeHtml(field.id)}" aria-label="Excluir talhão ${escapeHtml(field.nome)}" title="Excluir talhão"><i class="fa-solid fa-trash"></i> <span>Excluir talhão</span></button>
+          </div>
+        </details>
+      </div>
+      ${statusMarkup ? `<div class="mobile-detail-status">${statusMarkup}</div>` : ''}
+    </div>
+  `;
+}
+
 function renderFieldDetail(field) {
   const content = document.getElementById('mobileFieldDetailContent');
   if (!content) return;
 
   if (mobileState.fieldLoadingIds.has(field.id) && !getWaterBalance(field.id)) {
-    content.innerHTML = '<div class="mobile-loading-state"><i class="fa-solid fa-circle-notch fa-spin"></i> Carregando dados do talhão...</div>';
+    content.innerHTML = `${renderFieldDetailHero(field, getFieldCrop(field))}<div class="mobile-loading-state"><i class="fa-solid fa-circle-notch fa-spin"></i> Carregando dados do talhão...</div>`;
     destroyFieldChart();
     return;
   }
 
   if (mobileState.fieldErrors[field.id] && !getWaterBalance(field.id)) {
-    content.innerHTML = renderFieldErrorCard(field);
+    content.innerHTML = `${renderFieldDetailHero(field, getFieldCrop(field))}${renderFieldErrorCard(field)}`;
     destroyFieldChart();
     return;
   }
@@ -498,7 +529,7 @@ function renderFieldDetail(field) {
   const waterBalance = getWaterBalance(field.id);
   const today = getTodayBalance(waterBalance);
   if (!waterBalance || !today) {
-    content.innerHTML = '<div class="mobile-loading-state">Carregando dados do talhão...</div>';
+    content.innerHTML = `${renderFieldDetailHero(field, getFieldCrop(field))}<div class="mobile-loading-state">Carregando dados do talhão...</div>`;
     destroyFieldChart();
     return;
   }
@@ -521,15 +552,7 @@ function renderFieldDetail(field) {
   ].filter(([, value]) => value !== null && value !== undefined && value !== '') : [];
 
   content.innerHTML = `
-    <div class="mobile-detail-hero">
-      <p class="mobile-eyebrow">Diagnóstico do talhão</p>
-      <h2 class="mobile-view-title">${escapeHtml(field.nome)}</h2>
-      <p class="mobile-view-copy">
-        ${crop ? `${escapeHtml(crop.cultura)}${crop.estadioCadastrado ? ` · ${escapeHtml(crop.estadioCadastrado)}` : ''}` : 'Sem cultura ativa'}
-        · ${formatNumber(field.areaHectares, ' ha')}
-      </p>
-      <div class="mobile-detail-status">${renderWaterStatus(today.statusEstresse)}</div>
-    </div>
+    ${renderFieldDetailHero(field, crop, renderWaterStatus(today.statusEstresse))}
 
     <section class="mobile-section-card">
       <div class="mobile-detail-heading"><span>Água no solo</span><i class="fa-solid fa-droplet" aria-hidden="true"></i></div>
@@ -625,6 +648,11 @@ function renderFields() {
   destroyFieldChart();
   const propertyName = document.getElementById('mobileFieldsPropertyName');
   if (propertyName) propertyName.textContent = property?.nome || 'Nenhuma propriedade selecionada';
+  const createButton = document.getElementById('mobileCreateFieldBtn');
+  if (createButton) {
+    createButton.disabled = !property;
+    createButton.title = property ? 'Cadastrar novo talhão' : 'Cadastre uma propriedade antes de criar um talhão';
+  }
   const search = document.getElementById('mobileFieldSearch');
   if (search && search.value !== mobileState.fieldSearch) search.value = mobileState.fieldSearch;
   document.querySelectorAll('[data-mobile-field-filter]').forEach((button) => {
@@ -641,9 +669,11 @@ function renderFields() {
     allFieldsContainer.innerHTML = `
       <div class="mobile-empty-state">
         <div class="mobile-field-empty-icon"><i class="fa-solid fa-seedling" aria-hidden="true"></i></div>
-        <strong>Nenhum talhão cadastrado</strong><br>
-        Cadastre talhões no painel para acompanhar solo, cultura e água.<br>
-        <button type="button" class="mobile-inline-action" data-mobile-view-target="home">Voltar ao início</button>
+        <strong>${property ? 'Nenhum talhão cadastrado' : 'Cadastre uma propriedade primeiro'}</strong><br>
+        ${property ? 'Divida sua propriedade em talhões para acompanhar cultura e água no solo.' : 'É necessário ter uma propriedade ativa antes de criar um talhão.'}<br>
+        ${property
+          ? '<button type="button" class="mobile-inline-action" data-mobile-field-create><i class="fa-solid fa-plus"></i> Cadastrar primeiro talhão</button>'
+          : '<button type="button" class="mobile-inline-action" data-mobile-open-properties><i class="fa-solid fa-building-wheat"></i> Gerenciar propriedades</button>'}
       </div>
     `;
     return;
@@ -756,6 +786,22 @@ function renderAll() {
   renderAlerts();
   propertiesManager?.render();
   cropsManager?.render();
+}
+
+async function handleFieldsChanged({ fieldId = null, deleted = false, refreshWater = false } = {}) {
+  if (deleted && mobileState.activeFieldId === fieldId) {
+    mobileState.activeFieldId = null;
+    destroyFieldChart();
+  }
+  delete mobileState.fieldErrors[fieldId];
+  renderAll();
+  propertiesManager?.render();
+  cropsManager?.render();
+  if (refreshWater && fieldId && getActivePropertyFields().some((field) => field.id === fieldId)) {
+    await loadFieldWaterBalance(fieldId, { force: true });
+  } else if (mobileState.activeView === 'fields') {
+    await loadActiveFieldsWaterData();
+  }
 }
 
 async function loadOperationalData() {
@@ -889,8 +935,17 @@ function init() {
     refreshField: (fieldId) => loadFieldWaterBalance(fieldId, { force: true }),
     showToast: (...args) => getLegacyBridge()?.showToast?.(...args),
   });
+  fieldsManager = createMobileFieldsManager({
+    getAppState,
+    getServices: () => window.ClimaSafra?.services || {},
+    getActiveProperty,
+    onFieldsChanged: handleFieldsChanged,
+    openProperties: () => propertiesManager?.open(),
+    showToast: (...args) => getLegacyBridge()?.showToast?.(...args),
+  });
   propertiesManager.init();
   cropsManager.init();
+  fieldsManager.init();
 
   document.getElementById('mobilePropertySelector')?.addEventListener('change', (event) => {
     setActiveProperty(event.target.value);
