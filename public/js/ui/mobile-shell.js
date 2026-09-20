@@ -1,3 +1,9 @@
+import { createMobilePropertiesManager } from './mobile-properties.js';
+import { createMobileCropsManager } from './mobile-crops.js';
+
+let propertiesManager = null;
+let cropsManager = null;
+
 const mobileState = {
   activeView: 'home',
   activePropertyId: null,
@@ -298,10 +304,22 @@ function renderWaterBar(snapshot) {
 }
 
 function getFieldCrop(field, waterBalance = null) {
-  if (waterBalance?.culturaAssociada) return waterBalance.culturaAssociada;
+  if (waterBalance?.culturaAssociada) {
+    const linkedCrop = Array.isArray(field.culturas)
+      ? field.culturas.find((crop) => crop.id === waterBalance.culturaAssociada.culturaId)
+        || field.culturas[0]
+      : null;
+    return {
+      ...waterBalance.culturaAssociada,
+      culturaId: waterBalance.culturaAssociada.culturaId || linkedCrop?.id,
+      talhaoId: field.id,
+    };
+  }
   const crop = Array.isArray(field.culturas) ? field.culturas[0] : null;
   if (!crop) return null;
   return {
+    culturaId: crop.id,
+    talhaoId: field.id,
     cultura: crop.tipo,
     estadioCadastrado: crop.estadioAtual,
     dataPlantio: crop.dataPlantio,
@@ -486,6 +504,7 @@ function renderFieldDetail(field) {
   }
 
   const crop = getFieldCrop(field, waterBalance);
+  const cropId = crop?.culturaId || crop?.id || null;
   const phenology = crop?.analiseFenologica || null;
   const summary = waterBalance.resumo || {};
   const status = getWaterPresentation(today.statusEstresse);
@@ -546,7 +565,14 @@ function renderFieldDetail(field) {
         ${crop.dataPlantio ? `<div class="mobile-detail-row"><span>Plantio</span><strong>${formatDate(crop.dataPlantio)}</strong></div>` : ''}
         ${crop.diasAposPlantio !== undefined ? `<div class="mobile-detail-row"><span>Dias após plantio</span><strong>${crop.diasAposPlantio}</strong></div>` : ''}
         ${crop.produtividadeEsperada !== null && crop.produtividadeEsperada !== undefined ? `<div class="mobile-detail-row"><span>Produtividade esperada</span><strong>${formatNumber(crop.produtividadeEsperada)}</strong></div>` : ''}
-      ` : '<p class="mobile-view-copy">Nenhuma cultura ativa vinculada a este talhão.</p>'}
+        ${cropId ? `
+          <div class="mobile-management-card-actions mobile-field-crop-actions">
+            <button type="button" class="mobile-inline-action" data-mobile-crop-phenology="${escapeHtml(cropId)}" data-mobile-field-id="${escapeHtml(field.id)}"><i class="fa-solid fa-chart-line"></i> Ver fenologia</button>
+            <button type="button" class="mobile-inline-action" data-mobile-crop-stage="${escapeHtml(cropId)}"><i class="fa-solid fa-pen"></i> Atualizar estádio</button>
+            <button type="button" class="mobile-danger-action" data-mobile-crop-delete="${escapeHtml(cropId)}"><i class="fa-solid fa-trash"></i> Excluir</button>
+          </div>
+        ` : ''}
+      ` : '<p class="mobile-view-copy">Nenhuma cultura ativa vinculada a este talhão.</p><button type="button" class="mobile-inline-action" data-mobile-open-crops><i class="fa-solid fa-wheat-awn"></i> Gerenciar culturas da propriedade</button>'}
     </section>
 
     ${phenologyRows.length ? `
@@ -728,6 +754,8 @@ function renderAll() {
   renderFields();
   renderOperationsSummary();
   renderAlerts();
+  propertiesManager?.render();
+  cropsManager?.render();
 }
 
 async function loadOperationalData() {
@@ -769,7 +797,7 @@ async function loadOperationalData() {
 }
 
 function setMobileView(viewName) {
-  const validViews = ['home', 'fields', 'operations', 'alerts'];
+  const validViews = ['home', 'fields', 'operations', 'alerts', 'properties', 'crops'];
   const nextView = validViews.includes(viewName) ? viewName : 'home';
   mobileState.activeView = nextView;
 
@@ -843,13 +871,49 @@ function init() {
 
   mobileState.initialized = true;
 
+  propertiesManager = createMobilePropertiesManager({
+    getAppState,
+    getServices: () => window.ClimaSafra?.services || {},
+    navigate: setMobileView,
+    setActiveProperty,
+    reloadProperties: () => getLegacyBridge()?.reloadProperties?.(),
+    showToast: (...args) => getLegacyBridge()?.showToast?.(...args),
+  });
+  cropsManager = createMobileCropsManager({
+    getAppState,
+    getServices: () => window.ClimaSafra?.services || {},
+    getActiveProperty,
+    navigate: setMobileView,
+    openFieldDetail,
+    reloadProperties: () => getLegacyBridge()?.reloadProperties?.(),
+    refreshField: (fieldId) => loadFieldWaterBalance(fieldId, { force: true }),
+    showToast: (...args) => getLegacyBridge()?.showToast?.(...args),
+  });
+  propertiesManager.init();
+  cropsManager.init();
+
   document.getElementById('mobilePropertySelector')?.addEventListener('change', (event) => {
     setActiveProperty(event.target.value);
   });
 
-  document.getElementById('mobileThemeToggle')?.addEventListener('click', () => {
-    getLegacyBridge()?.toggleTheme?.();
-    requestAnimationFrame(() => renderFields());
+  const menuToggle = document.getElementById('mobileMenuToggle');
+  const headerMenu = document.getElementById('mobileHeaderMenu');
+  const closeHeaderMenu = () => {
+    if (headerMenu) headerMenu.hidden = true;
+    menuToggle?.setAttribute('aria-expanded', 'false');
+  };
+
+  menuToggle?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const willOpen = Boolean(headerMenu?.hidden);
+    if (headerMenu) headerMenu.hidden = !willOpen;
+    menuToggle.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#mobileHeaderMenu') && !event.target.closest('#mobileMenuToggle')) {
+      closeHeaderMenu();
+    }
   });
 
   document.getElementById('mobileFieldSearch')?.addEventListener('input', (event) => {
@@ -857,11 +921,21 @@ function init() {
     renderFields();
   });
 
-  document.getElementById('mobileRegisterRainBtn')?.addEventListener('click', () => {
-    getLegacyBridge()?.showToast?.('Registro de pluviometria será habilitado em breve.', 'info');
-  });
-
   shell.addEventListener('click', (event) => {
+    if (event.target.closest('[data-mobile-toggle-theme]')) {
+      getLegacyBridge()?.toggleTheme?.();
+      closeHeaderMenu();
+      requestAnimationFrame(() => renderFields());
+    }
+
+    if (event.target.closest('[data-mobile-logout]')) {
+      closeHeaderMenu();
+      getLegacyBridge()?.logout?.();
+      return;
+    }
+
+    if (event.target.closest('[data-mobile-open-properties]')) closeHeaderMenu();
+
     const navButton = event.target.closest('[data-mobile-view]');
     if (navButton) setMobileView(navButton.dataset.mobileView);
 

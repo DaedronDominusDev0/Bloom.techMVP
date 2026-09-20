@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/mobile-shell.css" />
   <link rel="stylesheet" href="/css/mobile-fields.css" />
+  <link rel="stylesheet" href="/css/mobile-management.css" />
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -470,9 +471,15 @@
             <span class="mobile-brand-mark" aria-hidden="true">🌱</span>
             <span>Clima Safra</span>
           </div>
-          <button id="mobileThemeToggle" class="mobile-icon-button" type="button" aria-label="Alternar modo de cor">
-            <i id="mobileThemeIcon" class="fa-solid fa-moon" aria-hidden="true"></i>
+          <button id="mobileMenuToggle" class="mobile-icon-button" type="button" aria-label="Abrir menu do aplicativo" aria-expanded="false" aria-controls="mobileHeaderMenu">
+            <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
           </button>
+        </div>
+
+        <div id="mobileHeaderMenu" class="mobile-header-menu" hidden>
+          <button type="button" data-mobile-open-properties><i class="fa-solid fa-building-wheat" aria-hidden="true"></i> Gerenciar propriedades</button>
+          <button type="button" data-mobile-toggle-theme><i id="mobileThemeIcon" class="fa-solid fa-moon" aria-hidden="true"></i> Tema</button>
+          <button type="button" data-mobile-logout><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sair</button>
         </div>
 
         <div class="mobile-property-row">
@@ -515,10 +522,6 @@
             </div>
           </section>
 
-          <button id="mobileRegisterRainBtn" class="mobile-quick-action" type="button">
-            <i class="fa-solid fa-cloud-rain" aria-hidden="true"></i>
-            Registrar chuva
-          </button>
         </section>
 
         <section id="mobileViewFields" class="mobile-view" data-mobile-view-panel="fields">
@@ -540,6 +543,11 @@
               <button type="button" class="mobile-filter-chip" data-mobile-field-filter="CRITICO" aria-pressed="false">Crítico</button>
             </div>
 
+            <button type="button" class="mobile-secondary-action" data-mobile-open-crops>
+              <i class="fa-solid fa-wheat-awn" aria-hidden="true"></i>
+              Culturas da propriedade
+            </button>
+
             <div id="mobileFieldsList" class="mobile-field-list" aria-live="polite"></div>
           </div>
 
@@ -555,7 +563,7 @@
         <section id="mobileViewOperations" class="mobile-view" data-mobile-view-panel="operations">
           <p class="mobile-eyebrow">Decisão em campo</p>
           <h2 class="mobile-view-title">Operações</h2>
-          <p class="mobile-view-copy">Pulverização e tráfego de máquinas. Mais detalhes serão adicionados nas próximas etapas.</p>
+          <p class="mobile-view-copy">Pulverização e tráfego de máquinas para a propriedade ativa.</p>
           <div id="mobileOperationsSummary" class="mobile-stack"></div>
         </section>
 
@@ -564,6 +572,14 @@
           <h2 class="mobile-view-title">Alertas</h2>
           <p class="mobile-view-copy">Ocorrências disponíveis para a propriedade ativa.</p>
           <div id="mobileAlertsList" class="mobile-field-list"></div>
+        </section>
+
+        <section id="mobileViewProperties" class="mobile-view" data-mobile-view-panel="properties">
+          <div id="mobilePropertiesContent"></div>
+        </section>
+
+        <section id="mobileViewCrops" class="mobile-view" data-mobile-view-panel="crops">
+          <div id="mobileCropsContent"></div>
         </section>
       </main>
 
@@ -585,6 +601,10 @@
           <span>Alertas</span>
         </button>
       </nav>
+
+      <div id="mobileManagementOverlay" class="mobile-management-overlay" hidden aria-live="polite">
+        <div id="mobileManagementDialog" class="mobile-management-dialog" role="dialog" aria-modal="true"></div>
+      </div>
     </section>
 
     <main id="mainDashboard" class="space-y-6 hidden">
@@ -1573,6 +1593,8 @@
       },
       showToast,
       toggleTheme,
+      reloadProperties: loadProperties,
+      logout,
     };
 
     function isMobileViewport() {
