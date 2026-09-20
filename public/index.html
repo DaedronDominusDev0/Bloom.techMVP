@@ -14,6 +14,7 @@
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/mobile-shell.css" />
+  <link rel="stylesheet" href="/css/mobile-fields.css" />
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -521,10 +522,34 @@
         </section>
 
         <section id="mobileViewFields" class="mobile-view" data-mobile-view-panel="fields">
-          <p class="mobile-eyebrow">Gestão territorial</p>
-          <h2 class="mobile-view-title">Talhões</h2>
-          <p class="mobile-view-copy">Selecione um talhão para acompanhar água disponível, cultura e fenologia.</p>
-          <div id="mobileFieldsList" class="mobile-field-list"></div>
+          <div id="mobileFieldsOverview">
+            <p class="mobile-eyebrow">Gestão territorial</p>
+            <h2 class="mobile-view-title">Talhões</h2>
+            <p id="mobileFieldsPropertyName" class="mobile-fields-property-name">Propriedade ativa</p>
+            <p id="mobileFieldsSummary" class="mobile-view-copy">Carregando talhões...</p>
+
+            <label class="mobile-field-search">
+              <span class="mobile-shell-visually-hidden">Buscar talhão pelo nome</span>
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input id="mobileFieldSearch" type="search" placeholder="Buscar talhão..." autocomplete="off">
+            </label>
+
+            <div class="mobile-field-filters" role="group" aria-label="Filtrar talhões por status hídrico">
+              <button type="button" class="mobile-filter-chip active" data-mobile-field-filter="ALL" aria-pressed="true">Todos</button>
+              <button type="button" class="mobile-filter-chip" data-mobile-field-filter="ATENCAO" aria-pressed="false">Atenção</button>
+              <button type="button" class="mobile-filter-chip" data-mobile-field-filter="CRITICO" aria-pressed="false">Crítico</button>
+            </div>
+
+            <div id="mobileFieldsList" class="mobile-field-list" aria-live="polite"></div>
+          </div>
+
+          <section id="mobileFieldDetail" class="mobile-field-detail" hidden aria-live="polite">
+            <button type="button" class="mobile-field-back" data-mobile-field-back>
+              <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+              Talhões
+            </button>
+            <div id="mobileFieldDetailContent"></div>
+          </section>
         </section>
 
         <section id="mobileViewOperations" class="mobile-view" data-mobile-view-panel="operations">

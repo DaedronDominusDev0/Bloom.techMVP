@@ -4,6 +4,12 @@ const mobileState = {
   operationalData: null,
   loadingOperational: false,
   operationalError: null,
+  fieldFilter: 'ALL',
+  fieldSearch: '',
+  activeFieldId: null,
+  fieldErrors: {},
+  fieldLoadingIds: new Set(),
+  fieldChart: null,
   initialized: false,
   requestSequence: 0,
 };
@@ -20,6 +26,12 @@ const TRAFFIC_PRESENTATION = Object.freeze({
   BLOQUEADO: { label: 'RESTRITO', icon: 'fa-ban', tone: 'bad' },
 });
 
+const WATER_STATUS_PRESENTATION = Object.freeze({
+  NORMAL: { label: 'Normal', icon: 'fa-circle-check', tone: 'normal', priority: 2 },
+  ATENCAO: { label: 'Atenção', icon: 'fa-triangle-exclamation', tone: 'attention', priority: 1 },
+  CRITICO: { label: 'Crítico', icon: 'fa-circle-exclamation', tone: 'critical', priority: 0 },
+});
+
 function getLegacyBridge() {
   return window.ClimaSafra?.legacy || null;
 }
@@ -34,6 +46,54 @@ function getAppState() {
 function getActiveProperty() {
   const properties = getAppState().properties || [];
   return properties.find((property) => property.id === mobileState.activePropertyId) || null;
+}
+
+function getActivePropertyFields() {
+  const property = getActiveProperty();
+  return Array.isArray(property?.talhoes) ? property.talhoes : [];
+}
+
+function getWaterBalance(fieldId) {
+  return getAppState().fieldsWaterStatus?.[fieldId] || null;
+}
+
+function getTodayBalance(waterBalance) {
+  const records = waterBalance?.balancoHistoricoEPrevisao;
+  if (!Array.isArray(records) || records.length === 0) return null;
+
+  // O backend identifica explicitamente o dia atual. O primeiro item futuro é
+  // usado apenas como fallback para respostas antigas sem a flag isHoje.
+  return records.find((record) => record.isHoje)
+    || records.find((record) => !record.isHistorico)
+    || records.at(-1)
+    || null;
+}
+
+function getWaterPresentation(status) {
+  return WATER_STATUS_PRESENTATION[status] || {
+    label: 'Indisponível',
+    icon: 'fa-circle-info',
+    tone: 'unknown',
+    priority: 3,
+  };
+}
+
+function clampPercentage(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.max(0, Math.min(100, numeric));
+}
+
+function formatDate(value) {
+  if (!value) return '—';
+  const [year, month, day] = String(value).slice(0, 10).split('-');
+  return year && month && day ? `${day}/${month}/${year}` : String(value);
+}
+
+function formatSoilTexture(value) {
+  return ({ ARENOSO: 'Arenoso', MEDIO: 'Médio', ARGILOSO: 'Argiloso' })[value]
+    || value
+    || 'Não informada';
 }
 
 function escapeHtml(value) {
@@ -214,43 +274,305 @@ function renderTrafficCard() {
 }
 
 function getFieldWaterSnapshot(fieldId) {
-  const waterData = getAppState().fieldsWaterStatus?.[fieldId];
-  const records = waterData?.balancoHistoricoEPrevisao;
-  if (!Array.isArray(records) || records.length === 0) return null;
-  return records.find((record) => !record.isHistorico) || records[0] || null;
+  return getTodayBalance(getWaterBalance(fieldId));
+}
+
+function renderWaterStatus(status) {
+  const presentation = getWaterPresentation(status);
+  return `
+    <span class="mobile-status-badge mobile-status-badge--${presentation.tone}">
+      <i class="fa-solid ${presentation.icon}" aria-hidden="true"></i>
+      ${escapeHtml(presentation.label)}
+    </span>
+  `;
+}
+
+function renderWaterBar(snapshot) {
+  const percentage = clampPercentage(snapshot?.porcentagemAguaDisponivel);
+  const tone = getWaterPresentation(snapshot?.statusEstresse).tone;
+  return `
+    <div class="mobile-water-bar" role="img" aria-label="${formatNumber(percentage, '%')} de água disponível">
+      <div class="mobile-water-bar-fill is-${tone}" style="width: ${percentage}%"></div>
+    </div>
+  `;
+}
+
+function getFieldCrop(field, waterBalance = null) {
+  if (waterBalance?.culturaAssociada) return waterBalance.culturaAssociada;
+  const crop = Array.isArray(field.culturas) ? field.culturas[0] : null;
+  if (!crop) return null;
+  return {
+    cultura: crop.tipo,
+    estadioCadastrado: crop.estadioAtual,
+    dataPlantio: crop.dataPlantio,
+    produtividadeEsperada: crop.produtividadeEsperada,
+  };
 }
 
 function renderFieldCard(field, snapshot) {
-  const crop = Array.isArray(field.culturas) ? field.culturas[0] : null;
-  const status = snapshot.statusEstresse;
-  const isCritical = status === 'CRITICO';
-  const icon = isCritical ? 'fa-circle-exclamation' : 'fa-triangle-exclamation';
-  const label = isCritical ? 'CRÍTICO' : 'ATENÇÃO';
+  const waterBalance = getWaterBalance(field.id);
+  const crop = getFieldCrop(field, waterBalance);
+  const presentation = getWaterPresentation(snapshot?.statusEstresse);
 
   return `
-    <article class="mobile-field-card${isCritical ? ' is-critical' : ''}">
-      <div class="mobile-field-name">${escapeHtml(field.nome)}</div>
-      ${crop ? `<div class="mobile-field-meta">${escapeHtml(crop.tipo)}${crop.estadioAtual ? ` · ${escapeHtml(crop.estadioAtual)}` : ''}</div>` : ''}
-      <div class="mobile-status mobile-status--${isCritical ? 'bad' : 'warn'}">
-        <i class="fa-solid ${icon}" aria-hidden="true"></i>
-        ${label}${snapshot.porcentagemAguaDisponivel !== undefined ? ` · Água disponível ${formatNumber(snapshot.porcentagemAguaDisponivel, '%')}` : ''}
+    <article class="mobile-field-card is-${presentation.tone}">
+      <div class="mobile-field-card-header">
+        <div class="mobile-field-card-title">
+          <div class="mobile-field-name">${escapeHtml(field.nome)}</div>
+          <div class="mobile-field-meta">
+            ${crop ? `${escapeHtml(crop.cultura)}${crop.estadioCadastrado ? ` · ${escapeHtml(crop.estadioCadastrado)}` : ''}` : 'Sem cultura ativa'}
+          </div>
+        </div>
+        <span class="mobile-field-area">${formatNumber(field.areaHectares, ' ha')}</span>
       </div>
-      <div class="mobile-field-meta">
-        ${snapshot.armazenamento !== undefined ? `ARM ${formatNumber(snapshot.armazenamento, ' mm')}` : ''}
-        ${snapshot.armazenamento !== undefined && snapshot.capacidadeArmazenamento !== undefined ? ' / ' : ''}
-        ${snapshot.capacidadeArmazenamento !== undefined ? `CAD ${formatNumber(snapshot.capacidadeArmazenamento, ' mm')}` : ''}
+      ${renderWaterStatus(snapshot?.statusEstresse)}
+      <div class="mobile-water-block">
+        <div class="mobile-water-heading">
+          <span>Água disponível</span>
+          <strong>${formatNumber(snapshot?.porcentagemAguaDisponivel, '%')}</strong>
+        </div>
+        ${renderWaterBar(snapshot)}
+      </div>
+      <div class="mobile-field-card-footer">
+        <div class="mobile-field-card-facts">
+          <strong>ARM ${formatNumber(snapshot?.armazenamento, ' mm')}</strong> / CAD ${formatNumber(snapshot?.capacidadeArmazenamento ?? waterBalance?.cad ?? field.cadPadrao, ' mm')}<br>
+          Solo ${escapeHtml(formatSoilTexture(waterBalance?.texturaSolo ?? field.texturaSolo).toLowerCase())}
+        </div>
+        <button type="button" class="mobile-field-open" data-mobile-field-open="${escapeHtml(field.id)}">
+          Ver detalhes <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </button>
       </div>
     </article>
   `;
 }
 
+function renderFieldLoadingCard(field) {
+  return `
+    <article class="mobile-field-card mobile-field-skeleton" aria-label="Atualizando balanço hídrico de ${escapeHtml(field.nome)}">
+      <div class="mobile-field-name">${escapeHtml(field.nome)}</div>
+      <div class="mobile-field-meta">Atualizando balanço hídrico...</div>
+    </article>
+  `;
+}
+
+function renderFieldErrorCard(field) {
+  const error = mobileState.fieldErrors[field.id];
+  return `
+    <article class="mobile-field-card is-critical">
+      <div class="mobile-field-name">${escapeHtml(field.nome)}</div>
+      <div class="mobile-error-state">
+        Não foi possível carregar o balanço hídrico.
+        ${error?.status ? `<div>Erro ${escapeHtml(error.status)}</div>` : ''}
+        <button type="button" class="mobile-inline-action" data-mobile-field-retry="${escapeHtml(field.id)}">
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tentar novamente
+        </button>
+      </div>
+    </article>
+  `;
+}
+
+function getVisibleFields() {
+  const query = mobileState.fieldSearch.trim().toLocaleLowerCase('pt-BR');
+  return getActivePropertyFields()
+    .map((field, index) => ({
+      field,
+      index,
+      snapshot: getFieldWaterSnapshot(field.id),
+    }))
+    .filter(({ field, snapshot }) => {
+      const matchesSearch = !query || String(field.nome || '').toLocaleLowerCase('pt-BR').includes(query);
+      const matchesFilter = mobileState.fieldFilter === 'ALL'
+        || snapshot?.statusEstresse === mobileState.fieldFilter;
+      return matchesSearch && matchesFilter;
+    })
+    .sort((a, b) => {
+      const priorityDifference = getWaterPresentation(a.snapshot?.statusEstresse).priority
+        - getWaterPresentation(b.snapshot?.statusEstresse).priority;
+      return priorityDifference || a.index - b.index;
+    });
+}
+
+function destroyFieldChart() {
+  if (mobileState.fieldChart) {
+    mobileState.fieldChart.destroy();
+    mobileState.fieldChart = null;
+  }
+}
+
+function renderFieldChart(waterBalance) {
+  destroyFieldChart();
+  const canvas = document.getElementById('mobileFieldWaterChart');
+  const records = waterBalance?.balancoHistoricoEPrevisao;
+  if (!canvas || !window.Chart || !Array.isArray(records) || records.length === 0) return;
+
+  const isDark = document.documentElement.classList.contains('dark');
+  const labels = records.map((record) => formatDate(record.date).slice(0, 5));
+  const pointColors = records.map((record) => (
+    record.isHoje ? '#f59e0b' : record.isHistorico ? '#059669' : '#38bdf8'
+  ));
+
+  mobileState.fieldChart = new window.Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'ARM (mm)',
+          data: records.map((record) => record.armazenamento),
+          borderColor: '#059669',
+          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          pointBackgroundColor: pointColors,
+          pointRadius: records.map((record) => record.isHoje ? 4 : 2),
+          borderWidth: 2,
+          tension: 0.3,
+          fill: true,
+        },
+        {
+          label: 'CAD (mm)',
+          data: records.map((record) => record.capacidadeArmazenamento ?? waterBalance.cad),
+          borderColor: isDark ? '#94a3b8' : '#64748b',
+          borderDash: [5, 4],
+          pointRadius: 0,
+          borderWidth: 1.5,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: {
+          labels: { color: isDark ? '#cbd5e1' : '#475569', boxWidth: 12, font: { size: 10 } },
+        },
+      },
+      scales: {
+        x: {
+          ticks: { color: isDark ? '#94a3b8' : '#64748b', maxTicksLimit: 7, font: { size: 9 } },
+          grid: { display: false },
+        },
+        y: {
+          beginAtZero: true,
+          ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 9 } },
+          grid: { color: isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.12)' },
+        },
+      },
+    },
+  });
+}
+
+function renderFieldDetail(field) {
+  const content = document.getElementById('mobileFieldDetailContent');
+  if (!content) return;
+
+  if (mobileState.fieldLoadingIds.has(field.id) && !getWaterBalance(field.id)) {
+    content.innerHTML = '<div class="mobile-loading-state"><i class="fa-solid fa-circle-notch fa-spin"></i> Carregando dados do talhão...</div>';
+    destroyFieldChart();
+    return;
+  }
+
+  if (mobileState.fieldErrors[field.id] && !getWaterBalance(field.id)) {
+    content.innerHTML = renderFieldErrorCard(field);
+    destroyFieldChart();
+    return;
+  }
+
+  const waterBalance = getWaterBalance(field.id);
+  const today = getTodayBalance(waterBalance);
+  if (!waterBalance || !today) {
+    content.innerHTML = '<div class="mobile-loading-state">Carregando dados do talhão...</div>';
+    destroyFieldChart();
+    return;
+  }
+
+  const crop = getFieldCrop(field, waterBalance);
+  const phenology = crop?.analiseFenologica || null;
+  const summary = waterBalance.resumo || {};
+  const status = getWaterPresentation(today.statusEstresse);
+  const phenologyRows = phenology ? [
+    ['Estádio estimado', phenology.estadioAtual],
+    ['Descrição', phenology.descricaoEstadioAtual],
+    ['GDA acumulado', phenology.gdaAcumulado !== undefined ? formatNumber(phenology.gdaAcumulado) : null],
+    ['GDA diário médio', (phenology.gdaDiarioMedio ?? crop.gdaDiarioMedio) !== undefined ? formatNumber(phenology.gdaDiarioMedio ?? crop.gdaDiarioMedio) : null],
+    ['Progresso do ciclo', phenology.progressoCicloPercentual !== undefined ? formatNumber(phenology.progressoCicloPercentual, '%') : null],
+    ['Próximo estádio', phenology.proximoEstadio],
+    ['GDA para próximo estádio', phenology.gdaRestanteParaProximo !== undefined ? formatNumber(phenology.gdaRestanteParaProximo) : null],
+    ['Dias estimados', phenology.diasRestantesParaProximo !== undefined ? `${phenology.diasRestantesParaProximo} dias` : null],
+    ['Colheita estimada', phenology.dataEstimadaColheita ? formatDate(phenology.dataEstimadaColheita) : null],
+  ].filter(([, value]) => value !== null && value !== undefined && value !== '') : [];
+
+  content.innerHTML = `
+    <div class="mobile-detail-hero">
+      <p class="mobile-eyebrow">Diagnóstico do talhão</p>
+      <h2 class="mobile-view-title">${escapeHtml(field.nome)}</h2>
+      <p class="mobile-view-copy">
+        ${crop ? `${escapeHtml(crop.cultura)}${crop.estadioCadastrado ? ` · ${escapeHtml(crop.estadioCadastrado)}` : ''}` : 'Sem cultura ativa'}
+        · ${formatNumber(field.areaHectares, ' ha')}
+      </p>
+      <div class="mobile-detail-status">${renderWaterStatus(today.statusEstresse)}</div>
+    </div>
+
+    <section class="mobile-section-card">
+      <div class="mobile-detail-heading"><span>Água no solo</span><i class="fa-solid fa-droplet" aria-hidden="true"></i></div>
+      <div class="mobile-water-total">${formatNumber(today.armazenamento, ' mm')}</div>
+      <div class="mobile-water-caption">de ${formatNumber(today.capacidadeArmazenamento ?? waterBalance.cad, ' mm')} de CAD · ${formatNumber(today.porcentagemAguaDisponivel, '%')} disponível</div>
+      ${renderWaterBar(today)}
+      <div class="mobile-metric-grid">
+        <div class="mobile-detail-metric"><span>Déficit do dia</span><strong>${formatNumber(today.deficitHidrico, ' mm')}</strong></div>
+        <div class="mobile-detail-metric"><span>Excedente do dia</span><strong>${formatNumber(today.excedenteHidrico, ' mm')}</strong></div>
+      </div>
+    </section>
+
+    <section class="mobile-section-card">
+      <div class="mobile-detail-heading"><span>Período analisado</span><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></div>
+      <div class="mobile-period-grid">
+        <div class="mobile-detail-metric"><span>Déficit acumulado</span><strong>${formatNumber(summary.deficitTotalPeriodo, ' mm')}</strong></div>
+        <div class="mobile-detail-metric"><span>Excedente acumulado</span><strong>${formatNumber(summary.excedenteTotalPeriodo, ' mm')}</strong></div>
+      </div>
+      ${summary.riscoSecaImediato ? '<div class="mobile-status-badge mobile-status-badge--critical"><i class="fa-solid fa-triangle-exclamation"></i> Risco de seca imediato</div>' : ''}
+    </section>
+
+    <section class="mobile-section-card">
+      <div class="mobile-detail-heading"><span>Solo</span><i class="fa-solid fa-layer-group" aria-hidden="true"></i></div>
+      <div class="mobile-detail-row"><span>Textura</span><strong>${escapeHtml(formatSoilTexture(waterBalance.texturaSolo ?? field.texturaSolo))}</strong></div>
+      <div class="mobile-detail-row"><span>CAD</span><strong>${formatNumber(waterBalance.cad ?? field.cadPadrao, ' mm')}</strong></div>
+    </section>
+
+    <section class="mobile-section-card">
+      <div class="mobile-detail-heading"><span>Cultura</span><i class="fa-solid fa-seedling" aria-hidden="true"></i></div>
+      ${crop ? `
+        <div class="mobile-detail-row"><span>Cultura</span><strong>${escapeHtml(crop.cultura)}</strong></div>
+        ${crop.estadioCadastrado ? `<div class="mobile-detail-row"><span>Estádio cadastrado</span><strong>${escapeHtml(crop.estadioCadastrado)}</strong></div>` : ''}
+        ${crop.dataPlantio ? `<div class="mobile-detail-row"><span>Plantio</span><strong>${formatDate(crop.dataPlantio)}</strong></div>` : ''}
+        ${crop.diasAposPlantio !== undefined ? `<div class="mobile-detail-row"><span>Dias após plantio</span><strong>${crop.diasAposPlantio}</strong></div>` : ''}
+        ${crop.produtividadeEsperada !== null && crop.produtividadeEsperada !== undefined ? `<div class="mobile-detail-row"><span>Produtividade esperada</span><strong>${formatNumber(crop.produtividadeEsperada)}</strong></div>` : ''}
+      ` : '<p class="mobile-view-copy">Nenhuma cultura ativa vinculada a este talhão.</p>'}
+    </section>
+
+    ${phenologyRows.length ? `
+      <section class="mobile-section-card">
+        <div class="mobile-detail-heading"><span>Fenologia</span><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
+        ${phenologyRows.map(([label, value]) => `<div class="mobile-detail-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('')}
+      </section>
+    ` : ''}
+
+    <section class="mobile-section-card">
+      <div class="mobile-detail-heading"><span>Tendência hídrica</span><i class="fa-solid fa-chart-area" aria-hidden="true"></i></div>
+      <p class="mobile-chart-legend">Histórico <span aria-hidden="true">●</span> · Hoje <span aria-hidden="true">●</span> · Previsão <span aria-hidden="true">●</span></p>
+      <div class="mobile-chart-wrap"><canvas id="mobileFieldWaterChart" aria-label="Histórico e previsão do armazenamento de água"></canvas></div>
+    </section>
+  `;
+
+  requestAnimationFrame(() => renderFieldChart(waterBalance));
+}
+
 function renderFields() {
   const property = getActiveProperty();
-  const fields = Array.isArray(property?.talhoes) ? property.talhoes : [];
+  const fields = getActivePropertyFields();
   const attention = fields
     .map((field) => ({ field, snapshot: getFieldWaterSnapshot(field.id) }))
     .filter(({ snapshot }) => snapshot && ['CRITICO', 'ATENCAO'].includes(snapshot.statusEstresse))
-    .sort((a, b) => (a.snapshot.statusEstresse === 'CRITICO' ? -1 : 1) - (b.snapshot.statusEstresse === 'CRITICO' ? -1 : 1));
+    .sort((a, b) => getWaterPresentation(a.snapshot.statusEstresse).priority - getWaterPresentation(b.snapshot.statusEstresse).priority);
 
   const attentionContainer = document.getElementById('mobileAttentionFields');
   if (attentionContainer) {
@@ -264,25 +586,104 @@ function renderFields() {
     }
   }
 
-  const allFieldsContainer = document.getElementById('mobileFieldsList');
-  if (allFieldsContainer) {
-    allFieldsContainer.innerHTML = fields.length
-      ? fields.map((field) => {
-        const crop = Array.isArray(field.culturas) ? field.culturas[0] : null;
-        const snapshot = getFieldWaterSnapshot(field.id);
-        return `
-          <article class="mobile-field-card${snapshot?.statusEstresse === 'CRITICO' ? ' is-critical' : ''}">
-            <div class="mobile-field-name">${escapeHtml(field.nome)}</div>
-            <div class="mobile-field-meta">
-              ${escapeHtml(crop?.tipo || 'Sem cultura associada')}${crop?.estadioAtual ? ` · ${escapeHtml(crop.estadioAtual)}` : ''}
-              ${field.areaHectares !== undefined ? ` · ${formatNumber(field.areaHectares, ' ha')}` : ''}
-            </div>
-            ${snapshot ? `<div class="mobile-field-meta">Água disponível: ${formatNumber(snapshot.porcentagemAguaDisponivel, '%')} · ${escapeHtml(snapshot.statusEstresse)}</div>` : ''}
-          </article>
-        `;
-      }).join('')
-      : '<div class="mobile-empty-state">Nenhum talhão cadastrado nesta propriedade.</div>';
+  const overview = document.getElementById('mobileFieldsOverview');
+  const detail = document.getElementById('mobileFieldDetail');
+  const activeField = fields.find((field) => field.id === mobileState.activeFieldId) || null;
+  if (overview) overview.hidden = Boolean(activeField);
+  if (detail) detail.hidden = !activeField;
+  if (activeField) {
+    renderFieldDetail(activeField);
+    return;
   }
+
+  destroyFieldChart();
+  const propertyName = document.getElementById('mobileFieldsPropertyName');
+  if (propertyName) propertyName.textContent = property?.nome || 'Nenhuma propriedade selecionada';
+  const search = document.getElementById('mobileFieldSearch');
+  if (search && search.value !== mobileState.fieldSearch) search.value = mobileState.fieldSearch;
+  document.querySelectorAll('[data-mobile-field-filter]').forEach((button) => {
+    const active = button.dataset.mobileFieldFilter === mobileState.fieldFilter;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+
+  const allFieldsContainer = document.getElementById('mobileFieldsList');
+  if (!allFieldsContainer) return;
+
+  if (fields.length === 0) {
+    document.getElementById('mobileFieldsSummary').textContent = '0 talhões · 0 ha';
+    allFieldsContainer.innerHTML = `
+      <div class="mobile-empty-state">
+        <div class="mobile-field-empty-icon"><i class="fa-solid fa-seedling" aria-hidden="true"></i></div>
+        <strong>Nenhum talhão cadastrado</strong><br>
+        Cadastre talhões no painel para acompanhar solo, cultura e água.<br>
+        <button type="button" class="mobile-inline-action" data-mobile-view-target="home">Voltar ao início</button>
+      </div>
+    `;
+    return;
+  }
+
+  const visibleFields = getVisibleFields();
+  const visibleArea = visibleFields.reduce((total, { field }) => total + (Number(field.areaHectares) || 0), 0);
+  document.getElementById('mobileFieldsSummary').textContent = `${visibleFields.length} ${visibleFields.length === 1 ? 'talhão' : 'talhões'} · ${formatNumber(visibleArea, ' ha')}`;
+
+  allFieldsContainer.innerHTML = visibleFields.length
+    ? visibleFields.map(({ field, snapshot }) => {
+      if (mobileState.fieldErrors[field.id] && !getWaterBalance(field.id)) return renderFieldErrorCard(field);
+      if (!snapshot) return renderFieldLoadingCard(field);
+      return renderFieldCard(field, snapshot);
+    }).join('')
+    : '<div class="mobile-empty-state">Nenhum talhão corresponde à busca e ao filtro selecionados.</div>';
+}
+
+async function loadFieldWaterBalance(fieldId, { force = false } = {}) {
+  const appState = getAppState();
+  if (!force && appState.fieldsWaterStatus?.[fieldId]) return appState.fieldsWaterStatus[fieldId];
+  if (mobileState.fieldLoadingIds.has(fieldId)) return null;
+
+  if (force) delete appState.fieldsWaterStatus[fieldId];
+  delete mobileState.fieldErrors[fieldId];
+  mobileState.fieldLoadingIds.add(fieldId);
+  renderFields();
+
+  try {
+    const service = window.ClimaSafra?.services?.agroclimate;
+    if (!service) throw new Error('Serviço agroclimático indisponível.');
+    const waterBalance = await service.getWaterBalance(fieldId);
+    appState.fieldsWaterStatus[fieldId] = waterBalance;
+    return waterBalance;
+  } catch (error) {
+    mobileState.fieldErrors[fieldId] = error;
+    return null;
+  } finally {
+    mobileState.fieldLoadingIds.delete(fieldId);
+    renderFields();
+    renderAlerts();
+  }
+}
+
+function loadActiveFieldsWaterData() {
+  const fieldsToLoad = getActivePropertyFields().filter((field) => (
+    !getWaterBalance(field.id)
+    && !mobileState.fieldLoadingIds.has(field.id)
+    && !mobileState.fieldErrors[field.id]
+  ));
+  return Promise.allSettled(fieldsToLoad.map((field) => loadFieldWaterBalance(field.id)));
+}
+
+function openFieldDetail(fieldId) {
+  const field = getActivePropertyFields().find((item) => item.id === fieldId);
+  if (!field) return;
+  mobileState.activeFieldId = fieldId;
+  setMobileView('fields');
+  renderFields();
+  if (!getWaterBalance(fieldId)) loadFieldWaterBalance(fieldId);
+}
+
+function closeFieldDetail() {
+  mobileState.activeFieldId = null;
+  destroyFieldChart();
+  renderFields();
 }
 
 function renderOperationsSummary() {
@@ -384,6 +785,11 @@ function setMobileView(viewName) {
 
   document.querySelector('.mobile-main')?.scrollTo({ top: 0, behavior: 'smooth' });
   window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (nextView === 'fields') {
+    renderFields();
+    loadActiveFieldsWaterData();
+  }
 }
 
 function setActiveProperty(propertyId) {
@@ -392,9 +798,15 @@ function setActiveProperty(propertyId) {
   mobileState.activePropertyId = selected?.id || properties[0]?.id || null;
   mobileState.operationalData = null;
   mobileState.operationalError = null;
+  mobileState.activeFieldId = null;
+  mobileState.fieldFilter = 'ALL';
+  mobileState.fieldSearch = '';
+  destroyFieldChart();
   getLegacyBridge()?.setActivePropertyId?.(mobileState.activePropertyId);
   renderAll();
-  return loadOperationalData();
+  const operationalPromise = loadOperationalData();
+  if (mobileState.activeView === 'fields') loadActiveFieldsWaterData();
+  return operationalPromise;
 }
 
 function refresh({ reloadOperational = false } = {}) {
@@ -406,8 +818,16 @@ function refresh({ reloadOperational = false } = {}) {
   const propertyChanged = nextId !== mobileState.activePropertyId;
 
   mobileState.activePropertyId = nextId;
+  if (propertyChanged) {
+    mobileState.activeFieldId = null;
+    mobileState.fieldFilter = 'ALL';
+    mobileState.fieldSearch = '';
+    destroyFieldChart();
+  }
   getLegacyBridge()?.setActivePropertyId?.(nextId);
   renderAll();
+
+  if (mobileState.activeView === 'fields') loadActiveFieldsWaterData();
 
   if (propertyChanged || reloadOperational || (!mobileState.operationalData && !mobileState.loadingOperational)) {
     return loadOperationalData();
@@ -429,6 +849,12 @@ function init() {
 
   document.getElementById('mobileThemeToggle')?.addEventListener('click', () => {
     getLegacyBridge()?.toggleTheme?.();
+    requestAnimationFrame(() => renderFields());
+  });
+
+  document.getElementById('mobileFieldSearch')?.addEventListener('input', (event) => {
+    mobileState.fieldSearch = event.target.value;
+    renderFields();
   });
 
   document.getElementById('mobileRegisterRainBtn')?.addEventListener('click', () => {
@@ -443,6 +869,20 @@ function init() {
     if (viewTarget) setMobileView(viewTarget.dataset.mobileViewTarget);
 
     if (event.target.closest('[data-mobile-retry]')) loadOperationalData();
+
+    const filter = event.target.closest('[data-mobile-field-filter]');
+    if (filter) {
+      mobileState.fieldFilter = filter.dataset.mobileFieldFilter;
+      renderFields();
+    }
+
+    const fieldOpen = event.target.closest('[data-mobile-field-open]');
+    if (fieldOpen) openFieldDetail(fieldOpen.dataset.mobileFieldOpen);
+
+    if (event.target.closest('[data-mobile-field-back]')) closeFieldDetail();
+
+    const fieldRetry = event.target.closest('[data-mobile-field-retry]');
+    if (fieldRetry) loadFieldWaterBalance(fieldRetry.dataset.mobileFieldRetry, { force: true });
   });
 
   setMobileView('home');
@@ -454,4 +894,5 @@ export const MobileShell = Object.freeze({
   refresh,
   setView: setMobileView,
   setActiveProperty,
+  openFieldDetail,
 });

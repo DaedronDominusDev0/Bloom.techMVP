@@ -3,6 +3,11 @@
 }
 
 @media (max-width: 767px) {
+  .mobile-app-shell,
+  .mobile-app-shell * {
+    box-sizing: border-box;
+  }
+
   .mobile-session-authenticated #desktopHeader,
   .mobile-session-authenticated #mainDashboard {
     display: none !important;
