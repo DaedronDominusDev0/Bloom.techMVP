@@ -6,6 +6,7 @@ import { PropertyService } from './services/property.service.js';
 import { CropService } from './services/crop.service.js';
 import { FieldService } from './services/field.service.js';
 import { AgroclimateService } from './services/agroclimate.service.js';
+import { MobileShell } from './ui/mobile-shell.js';
 
 window.ClimaSafra = window.ClimaSafra || {};
 
@@ -20,3 +21,6 @@ window.ClimaSafra.services = Object.freeze({
   fields: FieldService,
   agroclimate: AgroclimateService,
 });
+
+window.ClimaSafra.mobile = MobileShell;
+MobileShell.init();

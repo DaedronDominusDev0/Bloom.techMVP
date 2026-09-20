@@ -13,6 +13,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="stylesheet" href="/css/mobile-shell.css" />
 
   <!-- Leaflet CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -45,6 +46,19 @@
         document.documentElement.classList.add('dark');
       } else {
         document.documentElement.classList.remove('dark');
+      }
+    })();
+
+    // Evita exibir o cabeçalho desktop antes da restauração da sessão no mobile.
+    (function () {
+      try {
+        const token = localStorage.getItem('token');
+        const user = JSON.parse(localStorage.getItem('user') || '{}');
+        if (token && user.nome) {
+          document.documentElement.classList.add('mobile-session-authenticated');
+        }
+      } catch (_error) {
+        document.documentElement.classList.remove('mobile-session-authenticated');
       }
     })();
   </script>
@@ -369,7 +383,7 @@
   <div class="max-w-6xl mx-auto space-y-6">
 
     <!-- Cabeçalho Principal -->
-    <header
+    <header id="desktopHeader"
       class="bg-emerald-700 dark:bg-emerald-800 text-white p-5 sm:p-6 rounded-2xl shadow-md flex justify-between items-center transition-colors">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 bg-emerald-600/60 rounded-xl flex items-center justify-center text-xl shadow-inner">
@@ -447,6 +461,107 @@
     </section>
 
     <!-- Painel Principal (Exibido após Autenticação) -->
+    <!-- App Shell Mobile (reutiliza a mesma sessão, estado e services do painel atual) -->
+    <section id="mobileAppShell" class="mobile-app-shell hidden" aria-label="Aplicativo móvel Clima Safra">
+      <header class="mobile-topbar">
+        <div class="mobile-brand-row">
+          <div class="mobile-brand">
+            <span class="mobile-brand-mark" aria-hidden="true">🌱</span>
+            <span>Clima Safra</span>
+          </div>
+          <button id="mobileThemeToggle" class="mobile-icon-button" type="button" aria-label="Alternar modo de cor">
+            <i id="mobileThemeIcon" class="fa-solid fa-moon" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="mobile-property-row">
+          <div class="mobile-property-control">
+            <label class="mobile-property-label" for="mobilePropertySelector">Fazenda ativa</label>
+            <select id="mobilePropertySelector" aria-label="Selecionar fazenda ativa">
+              <option value="">Carregando propriedades...</option>
+            </select>
+          </div>
+          <div id="mobileDataFreshness" class="mobile-freshness is-loading" aria-live="polite">
+            Atualizando...
+          </div>
+        </div>
+      </header>
+
+      <main class="mobile-main">
+        <section id="mobileViewHome" class="mobile-view active" data-mobile-view-panel="home">
+          <p id="mobileTodayLabel" class="mobile-eyebrow">Hoje</p>
+          <h2 class="mobile-view-title">O que exige sua atenção agora</h2>
+          <p class="mobile-view-copy">Condições operacionais da sua propriedade ativa.</p>
+
+          <div class="mobile-stack">
+            <article id="mobileSprayCard" class="mobile-card" aria-label="Condição atual para pulverização">
+              <div id="mobileSprayContent" class="mobile-card-body">
+                <div class="mobile-loading-state">Carregando condições...</div>
+              </div>
+            </article>
+
+            <article id="mobileTrafficCard" class="mobile-card" aria-label="Condição atual para tráfego de máquinas">
+              <div id="mobileTrafficContent" class="mobile-card-body">
+                <div class="mobile-loading-state">Avaliando condições de tráfego...</div>
+              </div>
+            </article>
+          </div>
+
+          <section class="mobile-section" aria-labelledby="mobileAttentionTitle">
+            <h3 id="mobileAttentionTitle" class="mobile-section-title">Talhões que exigem atenção</h3>
+            <div id="mobileAttentionFields" class="mobile-field-list">
+              <div class="mobile-loading-state">Carregando talhões...</div>
+            </div>
+          </section>
+
+          <button id="mobileRegisterRainBtn" class="mobile-quick-action" type="button">
+            <i class="fa-solid fa-cloud-rain" aria-hidden="true"></i>
+            Registrar chuva
+          </button>
+        </section>
+
+        <section id="mobileViewFields" class="mobile-view" data-mobile-view-panel="fields">
+          <p class="mobile-eyebrow">Gestão territorial</p>
+          <h2 class="mobile-view-title">Talhões</h2>
+          <p class="mobile-view-copy">Selecione um talhão para acompanhar água disponível, cultura e fenologia.</p>
+          <div id="mobileFieldsList" class="mobile-field-list"></div>
+        </section>
+
+        <section id="mobileViewOperations" class="mobile-view" data-mobile-view-panel="operations">
+          <p class="mobile-eyebrow">Decisão em campo</p>
+          <h2 class="mobile-view-title">Operações</h2>
+          <p class="mobile-view-copy">Pulverização e tráfego de máquinas. Mais detalhes serão adicionados nas próximas etapas.</p>
+          <div id="mobileOperationsSummary" class="mobile-stack"></div>
+        </section>
+
+        <section id="mobileViewAlerts" class="mobile-view" data-mobile-view-panel="alerts">
+          <p class="mobile-eyebrow">Monitoramento</p>
+          <h2 class="mobile-view-title">Alertas</h2>
+          <p class="mobile-view-copy">Ocorrências disponíveis para a propriedade ativa.</p>
+          <div id="mobileAlertsList" class="mobile-field-list"></div>
+        </section>
+      </main>
+
+      <nav class="mobile-bottom-nav" aria-label="Navegação principal">
+        <button type="button" class="mobile-nav-item active" data-mobile-view="home" aria-current="page">
+          <i class="fa-solid fa-house" aria-hidden="true"></i>
+          <span>Início</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-mobile-view="fields">
+          <i class="fa-solid fa-seedling" aria-hidden="true"></i>
+          <span>Talhões</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-mobile-view="operations">
+          <i class="fa-solid fa-tractor" aria-hidden="true"></i>
+          <span>Operações</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-mobile-view="alerts">
+          <i class="fa-solid fa-bell" aria-hidden="true"></i>
+          <span>Alertas</span>
+        </button>
+      </nav>
+    </section>
+
     <main id="mainDashboard" class="space-y-6 hidden">
 
       <!-- Banner de Resumo -->
@@ -1360,6 +1475,8 @@
       activeDrawer: null,
       isDrawingField: false,
       activeDrawingPropertyId: null,
+      activePropertyId: null,
+      desktopOperationalLoaded: false,
       properties: [],
       fieldsWaterStatus: {}
     };
@@ -1396,8 +1513,12 @@
     function updateThemeIcon() {
       const isDark = document.documentElement.classList.contains('dark');
       const icon = document.getElementById('themeIcon');
+      const mobileIcon = document.getElementById('mobileThemeIcon');
       if (icon) {
         icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+      }
+      if (mobileIcon) {
+        mobileIcon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
       }
     }
 
@@ -1411,6 +1532,70 @@
       const techModal = document.getElementById('modalTechnicalPanel');
       if (techModal && techModal.style.display === 'flex') {
         carregarDadosPainelTecnico();
+      }
+    }
+
+    window.ClimaSafra = window.ClimaSafra || {};
+    window.ClimaSafra.legacy = {
+      getAppState: () => appState,
+      setActivePropertyId: (propertyId) => {
+        appState.activePropertyId = propertyId;
+        if (propertyId) {
+          localStorage.setItem('clima_safra_active_property', propertyId);
+        } else {
+          localStorage.removeItem('clima_safra_active_property');
+        }
+      },
+      showToast,
+      toggleTheme,
+    };
+
+    function isMobileViewport() {
+      return window.matchMedia('(max-width: 767px)').matches;
+    }
+
+    function syncResponsiveShell() {
+      const token = localStorage.getItem('token');
+      const userRaw = localStorage.getItem('user');
+      let authenticated = false;
+
+      try {
+        authenticated = Boolean(token && JSON.parse(userRaw || '{}').nome);
+      } catch (_error) {
+        authenticated = false;
+      }
+
+      const mobile = authenticated && isMobileViewport();
+      const desktopHeader = document.getElementById('desktopHeader');
+      const authSection = document.getElementById('authSection');
+      const dashboard = document.getElementById('mainDashboard');
+      const mobileShell = document.getElementById('mobileAppShell');
+
+      document.body.classList.toggle('mobile-shell-active', mobile);
+      document.documentElement.classList.toggle('mobile-session-authenticated', authenticated);
+      desktopHeader?.classList.toggle('hidden', mobile);
+      mobileShell?.classList.toggle('hidden', !mobile);
+
+      if (authenticated) {
+        authSection?.classList.add('hidden');
+        dashboard?.classList.toggle('hidden', mobile);
+      } else {
+        authSection?.classList.remove('hidden');
+        dashboard?.classList.add('hidden');
+        mobileShell?.classList.add('hidden');
+      }
+
+      if (mobile) {
+        window.ClimaSafra?.mobile?.refresh();
+      } else if (authenticated && appState.properties.length) {
+        if (!appState.map) initMap();
+        updateMapMarkers(appState.properties);
+        setTimeout(() => appState.map?.invalidateSize(), 0);
+
+        if (!appState.desktopOperationalLoaded) {
+          appState.desktopOperationalLoaded = true;
+          appState.properties.forEach((property) => carregarJanelasOperacionaisCard(property.id));
+        }
       }
     }
 
@@ -1680,6 +1865,7 @@
                     if (wbData) {
                       appState.fieldsWaterStatus[t.id] = wbData;
                       updatePolygonStyleAndPopup(wbData);
+                      window.ClimaSafra?.mobile?.refresh();
                     } else {
                       updatePolygonStyleAndPopup(null);
                     }
@@ -1706,18 +1892,16 @@
         const user = userRaw ? JSON.parse(userRaw) : {};
 
         if (token && user.nome) {
-          document.getElementById('authSection').classList.add('hidden');
-          document.getElementById('mainDashboard').classList.remove('hidden');
           document.getElementById('userBadge').classList.remove('hidden');
           document.getElementById('userName').textContent = user.nome;
+          syncResponsiveShell();
           setTimeout(() => {
-            initMap();
+            if (!isMobileViewport()) initMap();
             loadProperties();
           }, 100);
         } else {
-          document.getElementById('authSection').classList.remove('hidden');
-          document.getElementById('mainDashboard').classList.add('hidden');
           document.getElementById('userBadge').classList.add('hidden');
+          syncResponsiveShell();
         }
       } catch (err) {
         console.error('[Sessão] Erro ao recuperar dados:', err);
@@ -1782,6 +1966,19 @@
 
         const list = Array.isArray(data) ? data : [];
         appState.properties = list;
+        appState.desktopOperationalLoaded = false;
+
+        const savedPropertyId = localStorage.getItem('clima_safra_active_property');
+        const currentPropertyExists = list.some(p => p.id === appState.activePropertyId);
+        const savedPropertyExists = list.some(p => p.id === savedPropertyId);
+
+        if (!currentPropertyExists) {
+          appState.activePropertyId = savedPropertyExists ? savedPropertyId : (list[0]?.id || null);
+        }
+
+        if (appState.activePropertyId) {
+          localStorage.setItem('clima_safra_active_property', appState.activePropertyId);
+        }
 
         // Atualiza estatísticas
         statCount.textContent = list.length;
@@ -1789,7 +1986,11 @@
         statArea.textContent = `${totalArea.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} ha`;
 
         // Atualiza marcadores no mapa
-        updateMapMarkers(list);
+        if (!isMobileViewport()) {
+          updateMapMarkers(list);
+        }
+
+        window.ClimaSafra?.mobile?.refresh({ reloadOperational: true });
 
         if (list.length === 0) {
           container.innerHTML = '<p class="text-slate-400 text-sm md:col-span-2">Nenhuma fazenda cadastrada. Use o formulário acima para adicionar a primeira.</p>';
@@ -2023,7 +2224,10 @@
         }).join('');
 
         // Dispara o carregamento das Janelas Operacionais de cada fazenda
-        list.forEach(p => carregarJanelasOperacionaisCard(p.id));
+        if (!isMobileViewport()) {
+          appState.desktopOperationalLoaded = true;
+          list.forEach(p => carregarJanelasOperacionaisCard(p.id));
+        }
       } catch (err) {
         console.error('[Propriedades] Erro ao carregar:', err);
         container.innerHTML = `<p class="text-red-500 text-sm">Erro ao carregar lista de fazendas: ${err.message}</p>`;
@@ -3670,6 +3874,8 @@
       updateThemeIcon();
       checkSession();
     });
+
+    window.addEventListener('resize', syncResponsiveShell);
   </script>
 </body>
 
