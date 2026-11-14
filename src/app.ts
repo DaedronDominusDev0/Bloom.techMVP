@@ -4,6 +4,8 @@ import { authRoutes } from './routes/auth.routes.js';
 import { propertyRoutes } from './routes/property.routes.js';
 import { cropRoutes } from './routes/crop.routes.js';
 import { fieldRoutes } from './routes/field.routes.js';
+import { stationRoutes } from './routes/station.routes.js';
+import { telemetryRoutes } from './routes/telemetry.routes.js';
 
 const app = express();
 
@@ -29,6 +31,8 @@ app.get('/health', (req, res) => {
 app.use('/v1/auth', authRoutes);
 app.use('/v1/properties', propertyRoutes);
 app.use('/v1/crops', cropRoutes);
+app.use('/v1/stations', stationRoutes);
+app.use('/v1/telemetry', telemetryRoutes);
 
 // Middleware global de tratamento e log de erros não capturados
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

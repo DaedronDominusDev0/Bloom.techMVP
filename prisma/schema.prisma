@@ -34,6 +34,7 @@ model PropriedadeRural {
   usuario      Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   culturas     CulturaAgricola[]
   talhoes      Talhao[]
+  estacoes     EstacaoMeteorologica[]
 
   @@map("propriedades_rurais")
 }
@@ -50,6 +51,7 @@ model Talhao {
   atualizadoEm  DateTime          @updatedAt
   propriedade   PropriedadeRural  @relation(fields: [propriedadeId], references: [id], onDelete: Cascade)
   culturas      CulturaAgricola[]
+  estacoes      EstacaoMeteorologica[]
 
   @@map("talhoes")
 }
@@ -67,4 +69,90 @@ model CulturaAgricola {
   talhao                Talhao?           @relation(fields: [talhaoId], references: [id], onDelete: SetNull)
 
   @@map("culturas_agricolas")
+}
+
+// =============================================================================
+// FASE 10: MINI-ESTAÇÕES IOT, SÉRIES TEMPORAIS E PREVISÃO HIPERLOCAL
+// =============================================================================
+
+model EstacaoMeteorologica {
+  id                String                  @id @default(uuid())
+  identificador     String                  @unique // Código de hardware (ex: "WS-EST-001")
+  nome              String                  // Nome de identificação (ex: "Estação Sede Talhão 02")
+  modelo            String                  // Ex: "ESP32-AGRO", "WH2900", "ATMOS-41"
+  apiKeyHash        String                  // Hash da chave secreta da estação para ingestão segura
+  latitude          Float
+  longitude         Float
+  altitude          Float?                  // Metros acima do nível do mar
+  propriedadeId     String
+  talhaoId          String?
+  ativo             Boolean                 @default(true)
+  bateriaVolts      Float?                  // Tensão da bateria do dispositivo (V)
+  tensaoPainelSolar Float?                  // Tensão do painel solar (V)
+  nivelSinalRssi    Int?                    // Intensidade de sinal (dBm)
+  ultimoContato     DateTime?               // Timestamp da última telemetria recebida
+  criadoEm          DateTime                @default(now())
+  atualizadoEm      DateTime                @updatedAt
+
+  propriedade       PropriedadeRural        @relation(fields: [propriedadeId], references: [id], onDelete: Cascade)
+  talhao            Talhao?                 @relation(fields: [talhaoId], references: [id], onDelete: SetNull)
+  leituras          LeituraMeteorologica[]
+  snapshotsPrevisao SnapshotPrevisaoMacro[]
+
+  @@map("estacoes_meteorologicas")
+}
+
+model LeituraMeteorologica {
+  id                     String               @id @default(uuid())
+  estacaoId              String
+  coletadoEm             DateTime             // Timestamp da medição pelo hardware no campo
+  recebidoEm             DateTime             @default(now()) // Timestamp de ingestão pelo backend
+  tipoEnvio              String               @default("PERIODICO_15M") // "PERIODICO_15M" | "EVENTO_CRITICO"
+
+  // Sensores Atmosféricos
+  temperaturaAr          Float                // °C
+  umidadeRelativa        Float                // % (0 - 100)
+  pressaoAtmosferica     Float?               // hPa
+  velocidadeVento        Float                // km/h
+  rajadaVento            Float?               // km/h (pico no intervalo)
+  direcaoVento           Float?               // Graus azimute (0 - 360°)
+  precipitacaoMm         Float                @default(0.0) // mm acumulados no intervalo
+  intensidadeChuvaMmH    Float?               // mm/h instantâneo
+  radiacaoSolar          Float?               // W/m²
+
+  // Sensores de Solo
+  temperaturaSolo        Float?               // °C a 10-20cm de profundidade
+  umidadeSoloVwc         Float?               // % Conteúdo Volumétrico de Água (VWC)
+
+  // Grandezas Termodinâmicas Calculadas na Ingestão
+  deltaT                 Float?               // °C (indicador de evaporação de gota p/ pulverização)
+  deficitPressaoVaporVpd Float?               // kPa (VPD - estresse hídrico vegetal)
+  pontoOrvalho           Float?               // °C
+  sensacaoTermica        Float?               // °C
+  gdaAcumuladoIntervalo  Float?               // Graus-Dia fração do período
+
+  estacao                EstacaoMeteorologica @relation(fields: [estacaoId], references: [id], onDelete: Cascade)
+
+  @@index([estacaoId, coletadoEm(sort: Desc)])
+  @@index([coletadoEm(sort: Desc)])
+  @@map("leituras_meteorologicas")
+}
+
+model SnapshotPrevisaoMacro {
+  id                     String               @id @default(uuid())
+  estacaoId              String
+  previsaoPara           DateTime             // Data/hora para a qual a previsão foi emitida
+  geradoEm               DateTime             @default(now()) // Data/hora em que a previsão foi consultada
+  fontePrevisao          String               @default("OPEN_METEO") // "OPEN_METEO", "GFS", "ECMWF"
+  temperaturaPrevista    Float                // °C
+  umidadePrevista        Float                // %
+  precipitacaoPrevistaMm Float                // mm
+  velocidadeVentoPrevista Float               // km/h
+  radiacaoSolarPrevista  Float?               // W/m²
+
+  estacao                EstacaoMeteorologica @relation(fields: [estacaoId], references: [id], onDelete: Cascade)
+
+  @@unique([estacaoId, previsaoPara, fontePrevisao])
+  @@index([estacaoId, previsaoPara(sort: Desc)])
+  @@map("snapshots_previsao_macro")
 }
