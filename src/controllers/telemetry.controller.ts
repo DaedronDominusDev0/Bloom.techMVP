@@ -2,15 +2,19 @@ import { Request, Response } from 'express';
 import { TelemetryService } from '../services/telemetry.service.js';
 import { ForecastSnapshotService } from '../services/forecast-snapshot.service.js';
 import { FeatureStoreService } from '../services/feature-store.service.js';
+import { HybridWeatherService } from '../services/hybrid-weather.service.js';
 import {
   IngestTelemetrySchema,
   QueryTelemetrySchema,
   QueryDatasetSchema,
+  PropertyForecastParamSchema,
+  QueryHybridForecastSchema,
 } from '../schemas/telemetry.schema.js';
 
 const telemetryService = new TelemetryService();
 const forecastSnapshotService = new ForecastSnapshotService();
 const featureStoreService = new FeatureStoreService();
+const hybridWeatherService = new HybridWeatherService();
 
 export class TelemetryController {
   // POST /v1/telemetry/ingest (Autenticado via cabeçalho x-station-key ou Bearer)
@@ -101,6 +105,32 @@ export class TelemetryController {
         return res.status(400).json({ erro: 'Parâmetros de consulta inválidos', detalhes: error.errors });
       }
       return res.status(500).json({ erro: 'Erro interno ao gerar dataset pareado da estação' });
+    }
+  }
+
+  // GET /v1/telemetry/property/:propertyId/forecast (Previsão híbrida Open-Meteo + MOS + Nowcasting)
+  async getHybridForecast(req: Request, res: Response) {
+    try {
+      const usuarioId = (req as any).user.id as string;
+      const { propertyId } = PropertyForecastParamSchema.parse(req.params);
+      const { pastDays, talhaoId } = QueryHybridForecastSchema.parse(req.query);
+
+      const forecast = await hybridWeatherService.getForecastForProperty(
+        propertyId,
+        pastDays,
+        talhaoId ?? null,
+        usuarioId
+      );
+
+      return res.status(200).json(forecast);
+    } catch (error: any) {
+      if (error.message === 'PROPRIEDADE_NAO_ENCONTRADA') {
+        return res.status(404).json({ erro: 'Propriedade não encontrada' });
+      }
+      if (error.errors) {
+        return res.status(400).json({ erro: 'Parâmetros inválidos', detalhes: error.errors });
+      }
+      return res.status(500).json({ erro: 'Erro interno ao calcular previsão meteorológica híbrida' });
     }
   }
 }

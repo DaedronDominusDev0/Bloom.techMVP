@@ -1,4 +1,5 @@
-import { WeatherService, HourlyWeatherRecord, DailyWeatherRecord } from './weather.service.js';
+import { HourlyWeatherRecord, DailyWeatherRecord } from './weather.service.js';
+import { HybridWeatherService, HybridCalibrationMeta } from './hybrid-weather.service.js';
 import { ThermodynamicsService } from './thermodynamics.service.js';
 import { prisma } from '../config/prisma.js';
 
@@ -50,6 +51,7 @@ export interface OperationalWindowsReport {
     atualizadoEm: string;
     fonteCondicaoAtual?: 'ESTACAO_LOCAL' | 'OPEN_METEO';
     microclimaEstacao?: MicroclimaEstacaoSnapshot | null;
+    calibracaoHibrida?: HybridCalibrationMeta;
     condicaoAtual: HourlySprayRecommendation | null;
     proximaJanelaFavoravel: SprayWindow | null;
     janelasPulverizacaoProximas24h: HourlySprayRecommendation[];
@@ -57,11 +59,11 @@ export interface OperationalWindowsReport {
 }
 
 export class OperationalWindowService {
-    private weatherService: WeatherService;
+    private hybridWeatherService: HybridWeatherService;
     private thermodynamicsService: ThermodynamicsService;
 
     constructor() {
-        this.weatherService = new WeatherService();
+        this.hybridWeatherService = new HybridWeatherService();
         this.thermodynamicsService = new ThermodynamicsService();
     }
 
@@ -185,7 +187,8 @@ export class OperationalWindowService {
     private evaluateDailyTraffic(
         daily: DailyWeatherRecord,
         index: number,
-        allDaily: DailyWeatherRecord[]
+        allDaily: DailyWeatherRecord[],
+        localSoilMoistureVwc?: number | null
     ): DailyTrafficRecommendation {
         const rainToday = daily.precipitationSum;
         const rainYesterday = index > 0 ? allDaily[index - 1].precipitationSum : 0;
@@ -199,6 +202,16 @@ export class OperationalWindowService {
         } else if (rainToday > 5 || rainYesterday > 10) {
             status = 'MODERADO';
             recomendacao = `Umidade moderada no solo (${rainToday} mm previstos). Avaliar áreas de baixada antes da entrada de maquinário pesado.`;
+        }
+
+        if (index === 0 && localSoilMoistureVwc !== null && localSoilMoistureVwc !== undefined) {
+            if (localSoilMoistureVwc >= 38) {
+                status = 'BLOQUEADO';
+                recomendacao = `Solo saturado medido na estação (${localSoilMoistureVwc.toFixed(1)}% VWC >= 38%). Alto risco de atolamento e compactação.`;
+            } else if (localSoilMoistureVwc >= 30 && status !== 'BLOQUEADO') {
+                status = 'MODERADO';
+                recomendacao = `Umidade elevada no solo medida na estação (${localSoilMoistureVwc.toFixed(1)}% VWC). Avaliar áreas de baixada antes da entrada de maquinário pesado.`;
+            }
         }
 
         return {
@@ -221,7 +234,7 @@ export class OperationalWindowService {
         const cutoff60Min = new Date(Date.now() - 60 * 60 * 1000);
 
         const [weather, estacaoAtiva] = await Promise.all([
-            this.weatherService.getForecast(propriedade.latitude, propriedade.longitude),
+            this.hybridWeatherService.getForecastForProperty(propriedade.id),
             prisma.estacaoMeteorologica.findFirst({
                 where: {
                     propriedadeId: propriedade.id,
@@ -290,9 +303,10 @@ export class OperationalWindowService {
         }
 
         const proximaJanelaFavoravel = this.findNextFavorableWindow(next24Hours);
+        const localSoilMoisture = microclimaEstacao?.umidadeSoloVwc ?? null;
 
         const next7DaysTraffic = weather.daily.map((d: DailyWeatherRecord, idx: number) =>
-            this.evaluateDailyTraffic(d, idx, weather.daily)
+            this.evaluateDailyTraffic(d, idx, weather.daily, localSoilMoisture)
         );
 
         return {
@@ -305,6 +319,7 @@ export class OperationalWindowService {
             atualizadoEm: new Date().toISOString(),
             fonteCondicaoAtual,
             microclimaEstacao,
+            calibracaoHibrida: weather.calibracao,
             condicaoAtual,
             proximaJanelaFavoravel,
             janelasPulverizacaoProximas24h: next24Hours,

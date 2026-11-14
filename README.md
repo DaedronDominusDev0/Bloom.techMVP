@@ -239,9 +239,9 @@ Para suportar séries temporais e o pareamento entre previsão macro e medição
 - [x] Construir pipeline (`FeatureStoreService`) de agregação de leituras de 15 min para base horária, geração automática de *features* (lags $t-1\text{h}, t-3\text{h}, t-6\text{h}$, $dP/dt$, vetores de vento $u,v$, acumulados de chuva e gradiente solo-ar) e métricas de erro (MAE, RMSE, Bias).
 - [x] Integrar modelo de **estação única transparente** para pequenos produtores (0 ou 1 estação por propriedade) diretamente em `OperationalWindowService` com fallback automático para o Open-Meteo.
 
-#### Etapa 10.4 — Treinamento & Serviço de Inferência (*Nowcasting* + *MOS*)
-- [ ] Implementar scripts de treinamento em Python (XGBoost / LightGBM) exportando artefatos versionados (ou microsserviço de inferência REST/ONNX) após acumular histórico inicial de campo.
-- [ ] Criar `HybridWeatherService` integrando previsões calibradas localmente ao `WaterBalanceService`, `PhenologyService` e `OperationalWindowService` com fallback seguro para o Open-Meteo.
+#### Etapa 10.4 — Treinamento & Serviço de Inferência (*Nowcasting* + *MOS*) ✅
+- [x] Criar script de treinamento em Python (`scripts/ml/train_mos_model.py`, compatível com XGBoost/LightGBM e solver Ridge harmônico nativo em Python) exportando artefatos JSON versionados (`models/mos_model_v1.json`).
+- [x] Criar `HybridWeatherService` integrando histórico observado em campo, calibração MOS e *nowcasting* barométrico (0–6h) ao `OperationalWindowService`, `WaterBalanceService`, `CropService` e `DailyReportService` (além da rota `GET /v1/telemetry/property/:propertyId/forecast`) com *fallback* seguro para o Open-Meteo.
 
 #### Etapa 10.5 — Indicador Enxuto de Estação Única (Desktop & Mobile)
 - [ ] Exibir badge/indicador opcional de microclima real no painel da propriedade quando houver uma estação ativa vinculada (umidade do solo, VPD, $\Delta T$ medido e bateria), sem telas complexas de gerenciamento de frota.

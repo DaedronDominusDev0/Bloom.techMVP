@@ -1,5 +1,5 @@
 import { prisma } from '../config/prisma.js';
-import { WeatherService, DailyWeatherRecord } from './weather.service.js';
+import { HybridWeatherService, HybridCalibrationMeta } from './hybrid-weather.service.js';
 import { PhenologyService } from './phenology.service.js';
 
 export interface DailyWaterBalanceEntry {
@@ -29,15 +29,16 @@ export interface FieldWaterBalanceReport {
         excedenteTotalPeriodo: number;
         riscoSecaImediato: boolean;
     };
+    calibracaoHibrida?: HybridCalibrationMeta;
     culturaAssociada?: any;
 }
 
 export class WaterBalanceService {
-    private weatherService: WeatherService;
+    private hybridWeatherService: HybridWeatherService;
     private phenologyService: PhenologyService;
 
     constructor() {
-        this.weatherService = new WeatherService();
+        this.hybridWeatherService = new HybridWeatherService();
         this.phenologyService = new PhenologyService();
     }
 
@@ -64,11 +65,11 @@ export class WaterBalanceService {
         }
 
         const cad = talhao.cadPadrao;
-        // Solicita 15 dias passados (histórico) + 7 dias futuros (previsão) = 22 dias
-        const weather = await this.weatherService.getForecast(
-            talhao.propriedade.latitude,
-            talhao.propriedade.longitude,
-            15
+        // Solicita 15 dias passados (histórico observado/Open-Meteo) + 7 dias futuros (MOS calibrado) = 22 dias
+        const weather = await this.hybridWeatherService.getForecastForProperty(
+            talhao.propriedade.id,
+            15,
+            talhao.id
         );
 
         const hojeStr = new Date().toISOString().split('T')[0];
@@ -191,6 +192,7 @@ export class WaterBalanceService {
                 excedenteTotalPeriodo: parseFloat(excedenteTotal.toFixed(1)),
                 riscoSecaImediato: balanco.some((b) => b.statusEstresse === 'CRITICO' && !b.isHistorico),
             },
+            calibracaoHibrida: weather.calibracao,
             culturaAssociada: culturaInfo,
         };
     }

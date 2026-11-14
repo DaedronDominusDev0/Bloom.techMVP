@@ -35,6 +35,16 @@ export const QueryDatasetSchema = z.object({
   horas: z.coerce.number().int().min(1).max(1440).default(168), // padrão: últimos 7 dias (168h)
 });
 
+export const PropertyForecastParamSchema = z.object({
+  propertyId: z.string().uuid('ID de propriedade inválido (deve ser UUID)'),
+});
+
+export const QueryHybridForecastSchema = z.object({
+  pastDays: z.coerce.number().int().min(0).max(30).default(0),
+  talhaoId: z.string().uuid('ID de talhão inválido').optional(),
+});
+
 export type IngestTelemetryInput = z.infer<typeof IngestTelemetrySchema>;
 export type QueryTelemetryInput = z.infer<typeof QueryTelemetrySchema>;
 export type QueryDatasetInput = z.infer<typeof QueryDatasetSchema>;
+export type QueryHybridForecastInput = z.infer<typeof QueryHybridForecastSchema>;

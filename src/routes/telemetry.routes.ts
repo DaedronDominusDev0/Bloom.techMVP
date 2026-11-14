@@ -17,4 +17,7 @@ telemetryRoutes.post('/snapshots/sync', authMiddleware, (req, res) => controller
 // 4. Consulta do dataset pareado (Feature Store + Métricas MAE/RMSE/Bias)
 telemetryRoutes.get('/station/:stationId/dataset', authMiddleware, (req, res) => controller.getStationDataset(req, res));
 
+// 5. Consulta da previsão meteorológica híbrida (MOS + Nowcasting + Ground Truth) da propriedade
+telemetryRoutes.get('/property/:propertyId/forecast', authMiddleware, (req, res) => controller.getHybridForecast(req, res));
+
 export { telemetryRoutes };

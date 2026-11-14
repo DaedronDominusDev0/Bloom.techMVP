@@ -1,11 +1,11 @@
 import { prisma } from '../config/prisma.js';
-import { WeatherService } from './weather.service.js';
+import { HybridWeatherService } from './hybrid-weather.service.js';
 import { OperationalWindowService } from './operational-window.service.js';
 import { WaterBalanceService } from './water-balance.service.js';
 import { EmailService } from './email.service.js';
 
 export class DailyReportService {
-    private weatherService = new WeatherService();
+    private hybridWeatherService = new HybridWeatherService();
     private operationalService = new OperationalWindowService();
     private waterBalanceService = new WaterBalanceService();
     private emailService = new EmailService();
@@ -24,10 +24,7 @@ export class DailyReportService {
             throw new Error('PROPRIEDADE_NAO_ENCONTRADA');
         }
 
-        const weather = await this.weatherService.getForecast(
-            propriedade.latitude,
-            propriedade.longitude
-        );
+        const weather = await this.hybridWeatherService.getForecastForProperty(propriedade.id);
 
         const operational = await this.operationalService.getOperationalWindows(
             propriedadeId,
@@ -58,6 +55,14 @@ export class DailyReportService {
             }
         });
 
+        if (weather.calibracao.alertaNowcasting) {
+            alertas.push({
+                tipo: 'NOWCASTING_BAROMETRICO',
+                mensagem: 'Queda barométrica brusca na estação local com umidade elevada: risco iminente de chuva/frente instável nas próximas horas.',
+                severidade: 'ALTA',
+            });
+        }
+
         return {
             propriedade: {
                 id: propriedade.id,
@@ -79,6 +84,7 @@ export class DailyReportService {
             operacaoAtual: operational.condicaoAtual,
             proximaJanelaPulverizacao: operational.proximaJanelaFavoravel,
             dadosAtualizadosEm: operational.atualizadoEm,
+            calibracaoHibrida: weather.calibracao,
             previsaoSemanal: weather.daily,
             talhoes: balancoTalhoes,
         };

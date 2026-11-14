@@ -1,6 +1,6 @@
 import { prisma } from '../config/prisma.js';
 import { CreateCropInput, UpdateCropInput } from '../schemas/crop.schema.js';
-import { WeatherService } from './weather.service.js';
+import { HybridWeatherService } from './hybrid-weather.service.js';
 import { PhenologyService, CROP_THERMAL_PROFILES } from './phenology.service.js';
 
 export class CropService {
@@ -100,14 +100,14 @@ export class CropService {
   // 6. Relatório Fenológico detalhado com GDA e previsão de marcos
   async getPhenologyReport(cropId: string, usuarioId: string) {
     const crop = await this.findById(cropId, usuarioId);
-    const weatherService = new WeatherService();
+    const hybridWeatherService = new HybridWeatherService();
     const phenologyService = new PhenologyService();
 
-    // Busca clima da fazenda com 15 dias de histórico + 7 de previsão
-    const weather = await weatherService.getForecast(
-      crop.propriedade.latitude,
-      crop.propriedade.longitude,
-      15
+    // Busca clima híbrido (Ground Truth observado nos últimos 15 dias + previsão MOS para 7 dias)
+    const weather = await hybridWeatherService.getForecastForProperty(
+      crop.propriedadeId,
+      15,
+      crop.talhaoId
     );
 
     const perfil = CROP_THERMAL_PROFILES[crop.tipo.toUpperCase()] || CROP_THERMAL_PROFILES.SOJA;
@@ -147,6 +147,7 @@ export class CropService {
         diasAposPlantio,
       },
       analise,
+      calibracaoHibrida: weather.calibracao,
       previsaoGdaDiaria: weather.daily.map((d) => ({
         date: d.date,
         tempMax: d.temperatureMax,
