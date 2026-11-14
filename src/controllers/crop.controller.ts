@@ -28,6 +28,9 @@ export class CropController {
       if (error.message === 'PROPRIEDADE_NAO_ENCONTRADA') {
         return res.status(404).json({ erro: 'Propriedade não encontrada ou não pertence ao usuário' });
       }
+      if (error.message === 'TALHAO_NAO_ENCONTRADO') {
+        return res.status(404).json({ erro: 'Talhão não encontrado nesta propriedade' });
+      }
       if (error.errors) {
         return res.status(400).json({ erro: 'Dados inválidos', detalhes: error.errors });
       }
@@ -90,6 +93,9 @@ export class CropController {
     } catch (error: any) {
       if (error.message === 'CULTURA_NAO_ENCONTRADA') {
         return res.status(404).json({ erro: 'Cultura agrícola não encontrada' });
+      }
+      if (error.message === 'TALHAO_NAO_ENCONTRADO') {
+        return res.status(404).json({ erro: 'Talhão não encontrado nesta propriedade' });
       }
       if (error.errors) {
         return res.status(400).json({ erro: 'Dados inválidos', detalhes: error.errors });

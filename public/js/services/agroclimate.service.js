@@ -12,4 +12,15 @@ export const AgroclimateService = Object.freeze({
   getPhenology(cropId) {
     return apiRequest(`/crops/${cropId}/phenology`);
   },
+
+  getDailyReport(propertyId) {
+    return apiRequest(`/properties/${propertyId}/daily-report`);
+  },
+
+  sendDailyReportEmail(propertyId, payload = {}) {
+    return apiRequest(`/properties/${propertyId}/send-daily-report-email`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
 });

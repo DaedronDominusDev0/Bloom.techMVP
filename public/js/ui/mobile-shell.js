@@ -12,6 +12,11 @@ const mobileState = {
   operationalData: null,
   loadingOperational: false,
   operationalError: null,
+  dailyReportData: null,
+  loadingDailyReport: false,
+  dailyReportError: null,
+  dailyReportRequestSeq: 0,
+  sendingEmail: false,
   fieldFilter: 'ALL',
   fieldSearch: '',
   activeFieldId: null,
@@ -595,7 +600,7 @@ function renderFieldDetail(field) {
             <button type="button" class="mobile-danger-action" data-mobile-crop-delete="${escapeHtml(cropId)}"><i class="fa-solid fa-trash"></i> Excluir</button>
           </div>
         ` : ''}
-      ` : '<p class="mobile-view-copy">Nenhuma cultura ativa vinculada a este talhão.</p><button type="button" class="mobile-inline-action" data-mobile-open-crops><i class="fa-solid fa-wheat-awn"></i> Gerenciar culturas da propriedade</button>'}
+      ` : `<p class="mobile-view-copy">Nenhuma cultura ativa vinculada a este talhão.</p><button type="button" class="mobile-inline-action" data-mobile-open-crops data-mobile-field-id="${escapeHtml(field.id)}"><i class="fa-solid fa-wheat-awn"></i> Gerenciar culturas da propriedade</button>`}
     </section>
 
     ${phenologyRows.length ? `
@@ -745,35 +750,365 @@ function closeFieldDetail() {
 function renderOperationsSummary() {
   const container = document.getElementById('mobileOperationsSummary');
   if (!container) return;
-  const current = mobileState.operationalData?.condicaoAtual
-    ?? mobileState.operationalData?.janelasPulverizacaoProximas24h?.[0]
-    ?? null;
-  const traffic = mobileState.operationalData?.janelasTrafegoProximos7Dias?.[0] ?? null;
+
+  if (!getActiveProperty()) {
+    container.innerHTML = '<div class="mobile-empty-state">Cadastre ou selecione uma propriedade para consultar as operações em campo.</div>';
+    return;
+  }
+
+  if (mobileState.loadingOperational) {
+    container.innerHTML = '<div class="mobile-loading-state"><i class="fa-solid fa-circle-notch fa-spin"></i> Carregando janelas operacionais...</div>';
+    return;
+  }
+
+  if (mobileState.operationalError) {
+    container.innerHTML = `
+      <div class="mobile-error-state">
+        <strong>Não foi possível carregar os dados operacionais.</strong><br>
+        <button type="button" class="mobile-retry-button" data-mobile-retry>
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tentar novamente
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  const data = mobileState.operationalData;
+  if (!data) {
+    container.innerHTML = '<div class="mobile-empty-state">Condições operacionais ainda não carregadas.</div>';
+    return;
+  }
+
+  const current = data.condicaoAtual ?? data.janelasPulverizacaoProximas24h?.[0] ?? null;
+  const hourlyWindows = Array.isArray(data.janelasPulverizacaoProximas24h) ? data.janelasPulverizacaoProximas24h : [];
+  const trafficDays = Array.isArray(data.janelasTrafegoProximos7Dias) ? data.janelasTrafegoProximos7Dias : [];
+  const windowData = data.proximaJanelaFavoravel;
+  const favorableWindow = windowData
+    ? `${formatHour(windowData.inicio)} – ${formatHour(windowData.fim)} · ${windowData.duracaoHoras}h`
+    : 'Nenhuma janela favorável nas próximas 24h.';
+
+  const currentPresentation = current
+    ? (STATUS_PRESENTATION[current.status] || { label: current.status || 'INDISPONÍVEL', icon: 'fa-circle-info', tone: 'info' })
+    : null;
 
   container.innerHTML = `
-    <article class="mobile-card"><div class="mobile-card-body">
-      <div class="mobile-card-kicker">Pulverização</div>
-      <p class="mobile-view-copy">${current ? escapeHtml(current.motivo) : 'Condição operacional ainda não carregada.'}</p>
-    </div></article>
-    <article class="mobile-card"><div class="mobile-card-body">
-      <div class="mobile-card-kicker">Tráfego de máquinas</div>
-      <p class="mobile-view-copy">${traffic ? escapeHtml(traffic.recomendacao) : 'Condição de tráfego ainda não carregada.'}</p>
-    </div></article>
+    <article class="mobile-card">
+      <div class="mobile-card-body">
+        <div class="mobile-card-kicker"><i class="fa-solid fa-spray-can" aria-hidden="true"></i> Pulverização agora</div>
+        ${current && currentPresentation ? `
+          <div class="mobile-status mobile-status--${currentPresentation.tone}">
+            <i class="fa-solid ${currentPresentation.icon}" aria-hidden="true"></i>
+            ${escapeHtml(currentPresentation.label)}
+          </div>
+          <div class="mobile-metrics mobile-metrics--ops">
+            <div class="mobile-metric"><span class="mobile-metric-label">ΔT</span><strong class="mobile-metric-value">${formatNumber(current.deltaT, '°C')}</strong></div>
+            <div class="mobile-metric"><span class="mobile-metric-label">Vento</span><strong class="mobile-metric-value">${formatNumber(current.windSpeed, ' km/h')}</strong></div>
+            <div class="mobile-metric"><span class="mobile-metric-label">UR</span><strong class="mobile-metric-value">${formatNumber(current.relativeHumidity, '%')}</strong></div>
+            <div class="mobile-metric"><span class="mobile-metric-label">Temp</span><strong class="mobile-metric-value">${formatNumber(current.temperature, '°C')}</strong></div>
+            <div class="mobile-metric"><span class="mobile-metric-label">Chuva</span><strong class="mobile-metric-value">${formatNumber(current.precipitation, ' mm')}</strong></div>
+          </div>
+          <div class="mobile-detail-box">
+            <span class="mobile-detail-label">Próxima janela favorável</span>
+            <strong class="mobile-detail-value">${escapeHtml(favorableWindow)}</strong>
+          </div>
+          <p class="mobile-ops-note">${escapeHtml(current.motivo || 'Condições avaliadas com base nos parâmetros horários.')}</p>
+        ` : '<p class="mobile-view-copy">Diagnóstico horário indisponível.</p>'}
+      </div>
+    </article>
+
+    <article class="mobile-card">
+      <div class="mobile-card-body">
+        <div class="mobile-card-kicker"><i class="fa-solid fa-clock" aria-hidden="true"></i> Linha do tempo horária (24h)</div>
+        ${hourlyWindows.length ? `
+          <div class="mobile-hourly-list">
+            ${hourlyWindows.map((item) => {
+              const pres = STATUS_PRESENTATION[item.status] || { label: item.status || '—', icon: 'fa-circle-info', tone: 'info' };
+              return `
+                <div class="mobile-hourly-row">
+                  <div class="mobile-hourly-top">
+                    <span class="mobile-hourly-time">${escapeHtml(formatHour(item.time))}</span>
+                    <span class="mobile-status mobile-status--${pres.tone} mobile-status--compact">
+                      <i class="fa-solid ${pres.icon}" aria-hidden="true"></i>
+                      ${escapeHtml(pres.label)}
+                    </span>
+                    <span class="mobile-hourly-metrics">ΔT ${formatNumber(item.deltaT, '°C')} · ${formatNumber(item.windSpeed, ' km/h')} · ${formatNumber(item.relativeHumidity, '%')}</span>
+                  </div>
+                  <p class="mobile-hourly-reason">${escapeHtml(item.motivo || '')}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '<p class="mobile-view-copy">Sem previsão horária disponível.</p>'}
+      </div>
+    </article>
+
+    <article class="mobile-card">
+      <div class="mobile-card-body">
+        <div class="mobile-card-kicker"><i class="fa-solid fa-tractor" aria-hidden="true"></i> Tráfego de máquinas (7 dias)</div>
+        ${trafficDays.length ? `
+          <div class="mobile-traffic-list">
+            ${trafficDays.map((day) => {
+              const pres = TRAFFIC_PRESENTATION[day.status] || { label: day.status || '—', icon: 'fa-circle-info', tone: 'info' };
+              return `
+                <div class="mobile-traffic-row">
+                  <div class="mobile-traffic-top">
+                    <strong class="mobile-traffic-date">${escapeHtml(formatDate(day.date))}</strong>
+                    <span class="mobile-status mobile-status--${pres.tone} mobile-status--compact">
+                      <i class="fa-solid ${pres.icon}" aria-hidden="true"></i>
+                      ${escapeHtml(pres.label)}
+                    </span>
+                    <span class="mobile-traffic-rain"><i class="fa-solid fa-cloud-rain" aria-hidden="true"></i> ${formatNumber(day.precipitationSum, ' mm')}</span>
+                  </div>
+                  <p class="mobile-traffic-reason">${escapeHtml(day.recomendacao || '')}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '<p class="mobile-view-copy">Sem previsão de tráfego disponível.</p>'}
+      </div>
+    </article>
   `;
+}
+
+function closeReportEmailDialog() {
+  if (mobileState.sendingEmail) return;
+  const overlay = document.getElementById('mobileManagementOverlay');
+  const dialog = document.getElementById('mobileManagementDialog');
+  if (overlay) overlay.hidden = true;
+  if (dialog) dialog.innerHTML = '';
+}
+
+function openSendReportEmailDialog(propertyId) {
+  const overlay = document.getElementById('mobileManagementOverlay');
+  const dialog = document.getElementById('mobileManagementDialog');
+  if (!overlay || !dialog) return;
+
+  let defaultEmail = '';
+  try {
+    defaultEmail = JSON.parse(localStorage.getItem('user') || '{}').email || '';
+  } catch (_error) {
+    defaultEmail = '';
+  }
+
+  dialog.innerHTML = `
+    <div class="mobile-dialog-head">
+      <div>
+        <p class="mobile-eyebrow">Boletim diário</p>
+        <h2>Enviar boletim por e-mail</h2>
+      </div>
+      <button type="button" class="mobile-dialog-close" data-mobile-report-email-close aria-label="Fechar">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <p class="mobile-dialog-copy">O boletim agroclimático consolidado de hoje será enviado com alertas, previsão semanal e balanço hídrico dos talhões.</p>
+    <form class="mobile-form" data-mobile-report-email-form data-property-id="${escapeHtml(propertyId)}">
+      <label class="mobile-form-field">
+        <span>E-mail de destino</span>
+        <input name="emailDestinatario" type="email" required value="${escapeHtml(defaultEmail)}" placeholder="exemplo@fazenda.com.br" autocomplete="email">
+      </label>
+      <p class="mobile-form-error" data-mobile-form-error hidden></p>
+      <div class="mobile-form-actions">
+        <button type="button" class="mobile-secondary-button" data-mobile-report-email-close>Cancelar</button>
+        <button type="submit" class="mobile-primary-button"><i class="fa-solid fa-paper-plane"></i> Enviar</button>
+      </div>
+    </form>
+  `;
+  overlay.hidden = false;
+  requestAnimationFrame(() => dialog.querySelector('input, button')?.focus());
+}
+
+async function submitSendReportEmail(form) {
+  if (mobileState.sendingEmail) return;
+  const propertyId = form.dataset.propertyId;
+  const email = String(new FormData(form).get('emailDestinatario') || '').trim();
+  const errorEl = form.querySelector('[data-mobile-form-error]');
+  const submitBtn = form.querySelector('[type="submit"]');
+
+  if (!propertyId || !email) {
+    if (errorEl) {
+      errorEl.textContent = 'Informe um e-mail válido.';
+      errorEl.hidden = false;
+    }
+    return;
+  }
+
+  mobileState.sendingEmail = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Enviando...';
+  }
+  if (errorEl) errorEl.hidden = true;
+
+  try {
+    const service = window.ClimaSafra?.services?.agroclimate;
+    if (!service) throw new Error('Serviço agroclimático indisponível.');
+    await service.sendDailyReportEmail(propertyId, { emailDestinatario: email });
+    mobileState.sendingEmail = false;
+    closeReportEmailDialog();
+    getLegacyBridge()?.showToast?.(`Boletim enviado com sucesso para ${email}!`, 'success');
+  } catch (error) {
+    mobileState.sendingEmail = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Enviar';
+    }
+    if (errorEl) {
+      errorEl.textContent = error.message || 'Falha ao enviar o boletim por e-mail.';
+      errorEl.hidden = false;
+    }
+  }
+}
+
+async function loadDailyReportData({ force = false } = {}) {
+  const propertyId = mobileState.activePropertyId;
+  if (!propertyId) {
+    mobileState.dailyReportData = null;
+    mobileState.dailyReportError = null;
+    renderAlerts();
+    return;
+  }
+
+  if (!force && mobileState.dailyReportData?.propriedade?.id === propertyId) {
+    return;
+  }
+
+  const requestSequence = ++mobileState.dailyReportRequestSeq;
+  mobileState.loadingDailyReport = true;
+  mobileState.dailyReportError = null;
+  renderAlerts();
+
+  try {
+    const service = window.ClimaSafra?.services?.agroclimate;
+    if (!service) throw new Error('Serviço agroclimático indisponível.');
+    const report = await service.getDailyReport(propertyId);
+    if (requestSequence !== mobileState.dailyReportRequestSeq) return;
+    mobileState.dailyReportData = report;
+  } catch (error) {
+    if (requestSequence !== mobileState.dailyReportRequestSeq) return;
+    mobileState.dailyReportData = null;
+    mobileState.dailyReportError = error;
+  } finally {
+    if (requestSequence === mobileState.dailyReportRequestSeq) {
+      mobileState.loadingDailyReport = false;
+      renderAlerts();
+    }
+  }
 }
 
 function renderAlerts() {
   const container = document.getElementById('mobileAlertsList');
   if (!container) return;
   const property = getActiveProperty();
-  const fields = Array.isArray(property?.talhoes) ? property.talhoes : [];
-  const alerts = fields
-    .map((field) => ({ field, snapshot: getFieldWaterSnapshot(field.id) }))
-    .filter(({ snapshot }) => snapshot && ['CRITICO', 'ATENCAO'].includes(snapshot.statusEstresse));
 
-  container.innerHTML = alerts.length
-    ? alerts.map(({ field, snapshot }) => renderFieldCard(field, snapshot)).join('')
-    : '<div class="mobile-empty-state">Nenhum alerta carregado.</div>';
+  if (!property) {
+    container.innerHTML = '<div class="mobile-empty-state">Cadastre uma propriedade para acompanhar o boletim diário e os alertas.</div>';
+    return;
+  }
+
+  const report = mobileState.dailyReportData?.propriedade?.id === property.id ? mobileState.dailyReportData : null;
+  const resumo = report?.resumoHoje || null;
+  const reportAlerts = Array.isArray(report?.alertas) ? report.alertas : [];
+
+  let reportSectionHtml = '';
+  if (mobileState.loadingDailyReport && !report) {
+    reportSectionHtml = '<div class="mobile-loading-state"><i class="fa-solid fa-circle-notch fa-spin"></i> Carregando boletim agroclimático...</div>';
+  } else if (mobileState.dailyReportError && !report) {
+    reportSectionHtml = `
+      <div class="mobile-error-state">
+        <strong>Não foi possível carregar o boletim agroclimático.</strong><br>
+        <button type="button" class="mobile-retry-button" data-mobile-report-retry>
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tentar novamente
+        </button>
+      </div>
+    `;
+  } else if (resumo) {
+    const saldo = Number(resumo.saldoHidricoMm ?? (resumo.chuvaPrevistaMm - resumo.etoMm));
+    const saldoFormatted = `${saldo > 0 ? '+' : ''}${formatNumber(saldo, ' mm')}`;
+    reportSectionHtml = `
+      <article class="mobile-card">
+        <div class="mobile-card-body">
+          <div class="mobile-card-kicker"><i class="fa-solid fa-sun" aria-hidden="true"></i> Boletim agroclimático de hoje</div>
+          <div class="mobile-metrics mobile-metrics--report">
+            <div class="mobile-metric">
+              <span class="mobile-metric-label">Mín / Máx</span>
+              <strong class="mobile-metric-value">${formatNumber(resumo.tempMin, '°')} / ${formatNumber(resumo.tempMax, '°C')}</strong>
+            </div>
+            <div class="mobile-metric">
+              <span class="mobile-metric-label">Chuva</span>
+              <strong class="mobile-metric-value">${formatNumber(resumo.chuvaPrevistaMm, ' mm')}</strong>
+            </div>
+            <div class="mobile-metric">
+              <span class="mobile-metric-label">ET₀</span>
+              <strong class="mobile-metric-value">${formatNumber(resumo.etoMm, ' mm')}</strong>
+            </div>
+            <div class="mobile-metric">
+              <span class="mobile-metric-label">Saldo (P - ET₀)</span>
+              <strong class="mobile-metric-value">${escapeHtml(saldoFormatted)}</strong>
+            </div>
+          </div>
+          <div class="mobile-report-actions">
+            <button type="button" class="mobile-primary-button" data-mobile-send-report-email="${escapeHtml(property.id)}">
+              <i class="fa-solid fa-envelope" aria-hidden="true"></i> Enviar por e-mail
+            </button>
+            <button type="button" class="mobile-secondary-button" data-mobile-open-full-report="${escapeHtml(property.id)}">
+              <i class="fa-solid fa-file-invoice" aria-hidden="true"></i> Boletim completo
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  let meteorologicalAlertsHtml = '';
+  if (report) {
+    if (reportAlerts.length > 0) {
+      meteorologicalAlertsHtml = `
+        <div class="mobile-alerts-group">
+          <h3 class="mobile-section-title">Alertas meteorológicos e operacionais</h3>
+          <div class="mobile-stack">
+            ${reportAlerts.map((alert) => {
+              const sev = String(alert.severidade || 'MEDIA').toUpperCase();
+              const tone = sev === 'ALTA' ? 'bad' : sev === 'BAIXA' ? 'info' : 'warn';
+              const typeLabel = String(alert.tipo || 'ALERTA').replace(/_/g, ' ');
+              return `
+                <article class="mobile-alert-banner is-${tone}">
+                  <div class="mobile-alert-banner-head">
+                    <span class="mobile-status mobile-status--${tone} mobile-status--compact">${escapeHtml(sev)}</span>
+                    <strong>${escapeHtml(typeLabel)}</strong>
+                  </div>
+                  <p>${escapeHtml(alert.mensagem || '')}</p>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      meteorologicalAlertsHtml = `
+        <div class="mobile-alerts-group">
+          <h3 class="mobile-section-title">Alertas meteorológicos e operacionais</h3>
+          <div class="mobile-empty-state"><i class="fa-solid fa-circle-check"></i> Condições estáveis: nenhum alerta meteorológico crítico para hoje.</div>
+        </div>
+      `;
+    }
+  }
+
+  const fields = Array.isArray(property.talhoes) ? property.talhoes : [];
+  const fieldAlerts = fields
+    .map((field) => ({ field, snapshot: getFieldWaterSnapshot(field.id) }))
+    .filter(({ snapshot }) => snapshot && ['CRITICO', 'ATENCAO'].includes(snapshot.statusEstresse))
+    .sort((a, b) => getWaterPresentation(a.snapshot.statusEstresse).priority - getWaterPresentation(b.snapshot.statusEstresse).priority);
+
+  const fieldsAlertHtml = `
+    <div class="mobile-alerts-group">
+      <h3 class="mobile-section-title">Talhões sob atenção ou estresse crítico</h3>
+      ${fieldAlerts.length
+        ? `<div class="mobile-field-list">${fieldAlerts.map(({ field, snapshot }) => renderFieldCard(field, snapshot)).join('')}</div>`
+        : '<div class="mobile-empty-state">Nenhum talhão sob estresse hídrico no momento.</div>'}
+    </div>
+  `;
+
+  container.innerHTML = `${reportSectionHtml}${meteorologicalAlertsHtml}${fieldsAlertHtml}`;
 }
 
 function renderAll() {
@@ -864,6 +1199,21 @@ function setMobileView(viewName) {
     renderFields();
     loadActiveFieldsWaterData();
   }
+
+  if (nextView === 'operations') {
+    renderOperationsSummary();
+    if (!mobileState.operationalData && !mobileState.loadingOperational && mobileState.activePropertyId) {
+      loadOperationalData();
+    }
+  }
+
+  if (nextView === 'alerts') {
+    renderAlerts();
+    loadActiveFieldsWaterData();
+    if (!mobileState.dailyReportData && !mobileState.loadingDailyReport) {
+      loadDailyReportData();
+    }
+  }
 }
 
 function setActiveProperty(propertyId) {
@@ -872,6 +1222,8 @@ function setActiveProperty(propertyId) {
   mobileState.activePropertyId = selected?.id || properties[0]?.id || null;
   mobileState.operationalData = null;
   mobileState.operationalError = null;
+  mobileState.dailyReportData = null;
+  mobileState.dailyReportError = null;
   mobileState.activeFieldId = null;
   mobileState.fieldFilter = 'ALL';
   mobileState.fieldSearch = '';
@@ -880,6 +1232,10 @@ function setActiveProperty(propertyId) {
   renderAll();
   const operationalPromise = loadOperationalData();
   if (mobileState.activeView === 'fields') loadActiveFieldsWaterData();
+  if (mobileState.activeView === 'alerts') {
+    loadActiveFieldsWaterData();
+    loadDailyReportData();
+  }
   return operationalPromise;
 }
 
@@ -893,6 +1249,8 @@ function refresh({ reloadOperational = false } = {}) {
 
   mobileState.activePropertyId = nextId;
   if (propertyChanged) {
+    mobileState.dailyReportData = null;
+    mobileState.dailyReportError = null;
     mobileState.activeFieldId = null;
     mobileState.fieldFilter = 'ALL';
     mobileState.fieldSearch = '';
@@ -902,6 +1260,12 @@ function refresh({ reloadOperational = false } = {}) {
   renderAll();
 
   if (mobileState.activeView === 'fields') loadActiveFieldsWaterData();
+  if (mobileState.activeView === 'alerts') {
+    loadActiveFieldsWaterData();
+    if (propertyChanged || reloadOperational || (!mobileState.dailyReportData && !mobileState.loadingDailyReport)) {
+      loadDailyReportData();
+    }
+  }
 
   if (propertyChanged || reloadOperational || (!mobileState.operationalData && !mobileState.loadingOperational)) {
     return loadOperationalData();
@@ -1012,6 +1376,23 @@ function init() {
 
     const fieldRetry = event.target.closest('[data-mobile-field-retry]');
     if (fieldRetry) loadFieldWaterBalance(fieldRetry.dataset.mobileFieldRetry, { force: true });
+
+    if (event.target.closest('[data-mobile-report-retry]')) loadDailyReportData({ force: true });
+
+    const sendEmailBtn = event.target.closest('[data-mobile-send-report-email]');
+    if (sendEmailBtn) openSendReportEmailDialog(sendEmailBtn.dataset.mobileSendReportEmail);
+
+    const openReportBtn = event.target.closest('[data-mobile-open-full-report]');
+    if (openReportBtn) window.abrirModalRelatorioDiario?.(openReportBtn.dataset.mobileOpenFullReport);
+
+    if (event.target.closest('[data-mobile-report-email-close]')) closeReportEmailDialog();
+  });
+
+  shell.addEventListener('submit', (event) => {
+    const reportEmailForm = event.target.closest('[data-mobile-report-email-form]');
+    if (!reportEmailForm) return;
+    event.preventDefault();
+    submitSendReportEmail(reportEmailForm);
   });
 
   setMobileView('home');

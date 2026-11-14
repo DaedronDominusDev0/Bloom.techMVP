@@ -546,6 +546,169 @@
     white-space: nowrap;
     border: 0;
   }
+
+  .mobile-metrics--ops {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mobile-metrics--report {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-ops-note {
+    margin: 0.75rem 0 0;
+    color: #405548;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .dark .mobile-ops-note {
+    color: #b7c8be;
+  }
+
+  .mobile-status--compact {
+    margin-top: 0;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.68rem;
+  }
+
+  .mobile-hourly-list,
+  .mobile-traffic-list {
+    display: grid;
+    gap: 0.65rem;
+    margin-top: 0.8rem;
+  }
+
+  .mobile-hourly-row,
+  .mobile-traffic-row {
+    border-top: 1px solid #e5ece7;
+    padding-top: 0.65rem;
+  }
+
+  .mobile-hourly-row:first-child,
+  .mobile-traffic-row:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .dark .mobile-hourly-row,
+  .dark .mobile-traffic-row {
+    border-color: #20382c;
+  }
+
+  .mobile-hourly-top,
+  .mobile-traffic-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .mobile-hourly-time,
+  .mobile-traffic-date {
+    color: #153524;
+    font-size: 0.82rem;
+    font-weight: 850;
+  }
+
+  .dark .mobile-hourly-time,
+  .dark .mobile-traffic-date {
+    color: #ecfdf5;
+  }
+
+  .mobile-hourly-metrics,
+  .mobile-traffic-rain {
+    margin-left: auto;
+    color: #566b5e;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .dark .mobile-hourly-metrics,
+  .dark .mobile-traffic-rain {
+    color: #9eb0a5;
+  }
+
+  .mobile-hourly-reason,
+  .mobile-traffic-reason {
+    margin: 0.35rem 0 0;
+    color: #405548;
+    font-size: 0.74rem;
+    line-height: 1.42;
+  }
+
+  .dark .mobile-hourly-reason,
+  .dark .mobile-traffic-reason {
+    color: #afc1b6;
+  }
+
+  .mobile-alerts-group {
+    margin-top: 1rem;
+  }
+
+  .mobile-report-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+
+  .mobile-alert-banner {
+    border: 1px solid #d9e4dc;
+    border-left: 4px solid #d97706;
+    border-radius: 1rem;
+    padding: 0.85rem;
+    background: #fff;
+  }
+
+  .mobile-alert-banner.is-bad {
+    border-left-color: #dc2626;
+  }
+
+  .mobile-alert-banner.is-info {
+    border-left-color: #2563eb;
+  }
+
+  .dark .mobile-alert-banner {
+    border-color: #294436;
+    border-left-color: #f59e0b;
+    background: #0d1d15;
+  }
+
+  .dark .mobile-alert-banner.is-bad {
+    border-left-color: #ef4444;
+  }
+
+  .dark .mobile-alert-banner.is-info {
+    border-left-color: #60a5fa;
+  }
+
+  .mobile-alert-banner-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .mobile-alert-banner-head strong {
+    color: #153524;
+    font-size: 0.76rem;
+    font-weight: 850;
+  }
+
+  .dark .mobile-alert-banner-head strong {
+    color: #ecfdf5;
+  }
+
+  .mobile-alert-banner p {
+    margin: 0.45rem 0 0;
+    color: #405548;
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .dark .mobile-alert-banner p {
+    color: #b7c8be;
+  }
 }
 
 @media (max-width: 359px) {

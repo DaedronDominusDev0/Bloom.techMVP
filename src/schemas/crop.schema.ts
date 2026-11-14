@@ -8,6 +8,7 @@ export const CreateCropSchema = z.object({
   dataPlantio: z.coerce.date({
     errorMap: () => ({ message: 'Data de plantio inválida' }),
   }),
+  talhaoId: z.string().uuid('Identificador de talhão inválido (deve ser UUID)').nullable().optional(),
 });
 
 // Validação para atualização: todos os campos são opcionais

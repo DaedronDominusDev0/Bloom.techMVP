@@ -67,6 +67,26 @@ export function createMobileCropsManager({
     requestAnimationFrame(() => dialog.querySelector('input, select, button')?.focus());
   }
 
+  function getFields() {
+    const property = getActiveProperty();
+    return Array.isArray(property?.talhoes) ? property.talhoes : [];
+  }
+
+  function getFieldName(talhaoId) {
+    if (!talhaoId) return null;
+    return getFields().find((field) => field.id === talhaoId)?.nome || null;
+  }
+
+  function fieldSelectOptions(selectedId = '') {
+    const fields = getFields();
+    return [
+      `<option value=""${selectedId ? '' : ' selected'}>Sem talhão específico (toda a propriedade)</option>`,
+      ...fields.map((field) => (
+        `<option value="${escapeHtml(field.id)}"${field.id === selectedId ? ' selected' : ''}>${escapeHtml(field.nome)} (${formatNumber(field.areaHectares, ' ha')})</option>`
+      )),
+    ].join('');
+  }
+
   function getPropertyCrops() {
     const property = getActiveProperty();
     const crops = new Map();
@@ -99,23 +119,34 @@ export function createMobileCropsManager({
       <h2 class="mobile-view-title">Culturas da propriedade</h2>
       <p class="mobile-view-copy">${crops.length} ${crops.length === 1 ? 'cultura cadastrada' : 'culturas cadastradas'}</p>
       <button type="button" class="mobile-primary-action" data-mobile-crop-create><i class="fa-solid fa-plus"></i> Nova cultura</button>
-      <p class="mobile-management-note"><i class="fa-solid fa-circle-info"></i> O backend atual cadastra novas culturas na propriedade. Ele não aceita vínculo de novo cadastro com um talhão específico.</p>
       <div class="mobile-management-list">
-        ${crops.length ? crops.map((crop) => `
-          <article class="mobile-crop-card">
-            <div class="mobile-management-card-head"><div><h3>${escapeHtml(crop.tipo)}</h3><p>Estádio cadastrado: <strong>${escapeHtml(crop.estadioAtual)}</strong></p></div><span class="mobile-crop-date">Plantio ${formatDate(crop.dataPlantio)}</span></div>
-            <div class="mobile-management-card-actions">
-              <button type="button" class="mobile-inline-action" data-mobile-crop-phenology="${escapeHtml(crop.id)}"><i class="fa-solid fa-chart-line"></i> Ver fenologia</button>
-              <button type="button" class="mobile-inline-action" data-mobile-crop-stage="${escapeHtml(crop.id)}"><i class="fa-solid fa-pen"></i> Atualizar estádio</button>
-              <details class="mobile-more-actions"><summary aria-label="Mais ações para ${escapeHtml(crop.tipo)}"><i class="fa-solid fa-ellipsis"></i></summary><button type="button" class="mobile-danger-action" data-mobile-crop-delete="${escapeHtml(crop.id)}" aria-label="Excluir cultura ${escapeHtml(crop.tipo)}">Excluir cultura</button></details>
-            </div>
-          </article>
-        `).join('') : '<div class="mobile-empty-state"><strong>Nenhuma cultura cadastrada nesta propriedade.</strong><br>Use o cadastro para iniciar um ciclo de acompanhamento.</div>'}
+        ${crops.length ? crops.map((crop) => {
+          const fieldId = findLinkedFieldId(crop);
+          const fieldName = getFieldName(fieldId);
+          return `
+            <article class="mobile-crop-card">
+              <div class="mobile-management-card-head">
+                <div>
+                  <h3>${escapeHtml(crop.tipo)}</h3>
+                  <p>Estádio cadastrado: <strong>${escapeHtml(crop.estadioAtual)}</strong></p>
+                  <p>${fieldName ? `Talhão: <strong>${escapeHtml(fieldName)}</strong>` : 'Sem talhão específico'}</p>
+                </div>
+                <span class="mobile-crop-date">Plantio ${formatDate(crop.dataPlantio)}</span>
+              </div>
+              <div class="mobile-management-card-actions">
+                <button type="button" class="mobile-inline-action" data-mobile-crop-phenology="${escapeHtml(crop.id)}"><i class="fa-solid fa-chart-line"></i> Ver fenologia</button>
+                <button type="button" class="mobile-inline-action" data-mobile-crop-stage="${escapeHtml(crop.id)}"><i class="fa-solid fa-pen"></i> Atualizar estádio</button>
+                <details class="mobile-more-actions"><summary aria-label="Mais ações para ${escapeHtml(crop.tipo)}"><i class="fa-solid fa-ellipsis"></i></summary><button type="button" class="mobile-danger-action" data-mobile-crop-delete="${escapeHtml(crop.id)}" aria-label="Excluir cultura ${escapeHtml(crop.tipo)}">Excluir cultura</button></details>
+              </div>
+            </article>
+          `;
+        }).join('') : '<div class="mobile-empty-state"><strong>Nenhuma cultura cadastrada nesta propriedade.</strong><br>Use o cadastro para iniciar um ciclo de acompanhamento.</div>'}
       </div>
     `;
   }
 
-  function cropForm() {
+  function cropForm(defaultFieldId = null) {
+    const selectedFieldId = defaultFieldId || state.returnFieldId || '';
     return `
       <div class="mobile-dialog-head"><div><p class="mobile-eyebrow">Cadastro</p><h2>Nova cultura</h2></div><button type="button" class="mobile-dialog-close" data-mobile-crop-dialog-close aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div>
       <form class="mobile-form" data-mobile-crop-form>
@@ -123,6 +154,7 @@ export function createMobileCropsManager({
         <label class="mobile-form-field"><span>Estádio atual</span><input name="estadioAtual" required placeholder="R1" autocapitalize="characters"></label>
         <label class="mobile-form-field"><span>Produtividade esperada</span><input name="produtividadeEsperada" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
         <label class="mobile-form-field"><span>Data de plantio</span><input name="dataPlantio" type="date" required></label>
+        <label class="mobile-form-field"><span>Talhão vinculado (opcional)</span><select name="talhaoId">${fieldSelectOptions(selectedFieldId)}</select></label>
         <p class="mobile-form-error" data-mobile-form-error hidden></p>
         <div class="mobile-form-actions"><button type="button" class="mobile-secondary-button" data-mobile-crop-dialog-close>Cancelar</button><button type="submit" class="mobile-primary-button">Salvar cultura</button></div>
       </form>
@@ -130,11 +162,13 @@ export function createMobileCropsManager({
   }
 
   function stageForm(crop) {
+    const currentFieldId = findLinkedFieldId(crop) || '';
     return `
       <div class="mobile-dialog-head"><div><p class="mobile-eyebrow">${escapeHtml(crop.tipo)}</p><h2>Atualizar estádio</h2></div><button type="button" class="mobile-dialog-close" data-mobile-crop-dialog-close aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div>
       <form class="mobile-form" data-mobile-crop-stage-form data-crop-id="${escapeHtml(crop.id)}">
         <div class="mobile-current-value">Atual: <strong>${escapeHtml(crop.estadioAtual)}</strong></div>
         <label class="mobile-form-field"><span>Novo estádio</span><input name="estadioAtual" required value="${escapeHtml(crop.estadioAtual)}" autocapitalize="characters"></label>
+        <label class="mobile-form-field"><span>Talhão vinculado (opcional)</span><select name="talhaoId">${fieldSelectOptions(currentFieldId)}</select></label>
         <p class="mobile-form-error" data-mobile-form-error hidden></p>
         <div class="mobile-form-actions"><button type="button" class="mobile-secondary-button" data-mobile-crop-dialog-close>Cancelar</button><button type="submit" class="mobile-primary-button">Atualizar</button></div>
       </form>
@@ -150,11 +184,11 @@ export function createMobileCropsManager({
     `);
   }
 
-  async function syncAfterMutation(crop, message) {
-    const fieldId = findLinkedFieldId(crop);
-    if (fieldId) delete getAppState().fieldsWaterStatus[fieldId];
+  async function syncAfterMutation(crop, message, nextFieldId = null) {
+    const affectedIds = [...new Set([findLinkedFieldId(crop), nextFieldId].filter(Boolean))];
+    affectedIds.forEach((id) => { delete getAppState().fieldsWaterStatus[id]; });
     await reloadProperties();
-    if (fieldId) await refreshField(fieldId);
+    await Promise.allSettled(affectedIds.map((id) => refreshField(id)));
     render();
     showToast(message, 'success');
   }
@@ -164,12 +198,14 @@ export function createMobileCropsManager({
     const property = getActiveProperty();
     if (!property) return;
     const data = new FormData(form);
+    const talhaoId = String(data.get('talhaoId') || '').trim();
     const payload = {
       tipo: String(data.get('tipo') || '').trim().toUpperCase(),
       estadioAtual: String(data.get('estadioAtual') || '').trim().toUpperCase(),
       produtividadeEsperada: Number(data.get('produtividadeEsperada')),
       dataPlantio: String(data.get('dataPlantio') || ''),
     };
+    if (talhaoId) payload.talhaoId = talhaoId;
     const error = form.querySelector('[data-mobile-form-error]');
     const submit = form.querySelector('[type="submit"]');
     if (!payload.tipo || !payload.estadioAtual || !(payload.produtividadeEsperada > 0) || !payload.dataPlantio) {
@@ -178,7 +214,9 @@ export function createMobileCropsManager({
     state.busy = true; submit.disabled = true; submit.textContent = 'Salvando...'; error.hidden = true;
     try {
       await getServices().crops.create(property.id, payload);
+      if (talhaoId) delete getAppState().fieldsWaterStatus[talhaoId];
       await reloadProperties();
+      if (talhaoId) await refreshField(talhaoId);
       state.busy = false; closeDialog(); render(); showToast('Cultura cadastrada com sucesso.', 'success');
     } catch (requestError) {
       state.busy = false; submit.disabled = false; submit.textContent = 'Salvar cultura'; error.textContent = requestError.message || 'Não foi possível cadastrar a cultura.'; error.hidden = false;
@@ -189,15 +227,18 @@ export function createMobileCropsManager({
     if (state.busy) return;
     const crop = findCrop(form.dataset.cropId);
     if (!crop) return;
-    const estadioAtual = String(new FormData(form).get('estadioAtual') || '').trim().toUpperCase();
+    const formData = new FormData(form);
+    const estadioAtual = String(formData.get('estadioAtual') || '').trim().toUpperCase();
+    const rawTalhaoId = String(formData.get('talhaoId') || '').trim();
+    const talhaoId = rawTalhaoId || null;
     const error = form.querySelector('[data-mobile-form-error]');
     const submit = form.querySelector('[type="submit"]');
     if (!estadioAtual) { error.textContent = 'Informe o novo estádio.'; error.hidden = false; return; }
     state.busy = true; submit.disabled = true; submit.textContent = 'Atualizando...'; error.hidden = true;
     try {
-      await getServices().crops.update(crop.id, { estadioAtual });
+      await getServices().crops.update(crop.id, { estadioAtual, talhaoId });
       state.phenologyCache.delete(crop.id);
-      await syncAfterMutation(crop, 'Estádio atualizado com sucesso.');
+      await syncAfterMutation(crop, 'Estádio atualizado com sucesso.', talhaoId);
       state.busy = false; closeDialog();
     } catch (requestError) {
       state.busy = false; submit.disabled = false; submit.textContent = 'Atualizar'; error.textContent = requestError.message || 'Não foi possível atualizar o estádio.'; error.hidden = false;
@@ -290,7 +331,8 @@ export function createMobileCropsManager({
     if (state.initialized) return;
     state.initialized = true;
     document.addEventListener('click', (event) => {
-      if (event.target.closest('[data-mobile-open-crops]')) open();
+      const openCrops = event.target.closest('[data-mobile-open-crops]');
+      if (openCrops) open({ fieldId: openCrops.dataset.mobileFieldId || null });
       if (event.target.closest('[data-mobile-crops-back]')) navigate('fields');
       if (event.target.closest('[data-mobile-crop-create]')) openDialog(cropForm());
       const stage = event.target.closest('[data-mobile-crop-stage]');

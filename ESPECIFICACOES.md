@@ -381,12 +381,19 @@ O armazenamento de água no solo ($ARM_i$) no dia $i$ é calculado recursivament
 - [x] **Fase 6**: Delimitação territorial com Leaflet.js, modo desenho de talhões, importação GeoJSON e coloração por status hídrico.
 - [x] **Fase 7**: Painel técnico com stepper fenológico visual, previsão de colheita por GDA e gráfico temporal hídrico Chart.js (22 dias).
 - [x] **Fase 8**: Boletim Diário Consolidado com disparo executivo por e-mail e layout de impressão otimizado em preto de alto contraste.
+- [x] **Fase 9**: Interface **Mobile-First** completa em campo (cadastro/edição de propriedades, talhões e culturas vinculadas a talhões via `talhaoId`, aba Operações 24h/7d e aba Alertas + Relatório Diário).
 
 ### Próximas Fases 🚀
-- [ ] **Fase 9: Mensageria WhatsApp**: Integração com Evolution API / Twilio para envio matinal do resumo agroclimático e alertas de geada/estresse diretamente no WhatsApp do produtor.
-- [ ] **Fase 10: Sensoriamento Remoto por Satélite**: Integração com imagens multiespectrais do satélite Sentinel-2 para cálculo de índices de vegetação (NDVI e NDRE) por talhão.
-- [ ] **Fase 11: Multi-Sensores IoT**: Conexão com estações meteorológicas locais e sondas de umidade de solo via protocolo MQTT.
-- [ ] **Fase 12: Gestão Financeira da Safra**: Módulo de custos por talhão, defensivos aplicados e estimativa de faturamento por produtividade atingida.
+- [ ] **Fase 10: Mini-Estações Meteorológicas IoT & Modelo Próprio de Previsão por IA**:
+  - **Sensores e Grandezas**: Coleta em campo de temperatura do ar, umidade relativa, pressão atmosférica, velocidade média e rajada de vento, direção do vento, volume/intensidade de chuva, radiação solar, temperatura e umidade do solo; cálculo automático de $\Delta T$, VPD (Déficit de Pressão de Vapor), Ponto de Orvalho, Sensação Térmica e GDA real.
+  - **Periodicidade de Coleta**: Amostragem contínua no hardware a cada 2–10 segundos, agregação e envio padrão a cada **15 minutos** (96 leituras/dia), acrescida de disparos imediatos **Event-Driven** para início de chuva ($\ge 0{,}2\text{ mm}$), rajada de vento $> 35\text{ km/h}$ ou queda barométrica brusca ($\Delta P > 1{,}5\text{ hPa}/10\text{ min}$).
+  - **Modelo de Dados (`prisma/schema.prisma`)**: Novas tabelas `estacoes_meteorologicas`, `leituras_meteorologicas` (séries temporais preparadas para TimescaleDB/particionamento) e `snapshots_previsao_macro` (pareamento *ground truth vs. forecast*).
+  - **Endpoints Planejados**: `/v1/stations` (provisionamento e status de hardware) e `POST /v1/telemetry/ingest` (ingestão autenticada por chave da estação).
+  - **Pipeline de ML Hiperlocal**: Modelos **Nowcasting (0–6h)** baseados nos lags da estação ($dP/dt$, vetores $u,v$ de vento, gradiente térmico) e modelos **AI Downscaling / MOS (1–14 dias)** com XGBoost/LightGBM para correção de viés local sobre previsões globais (Open-Meteo/ECMWF/GFS).
+  - **Etapas de Entrega**: (10.1) Schema & Séries Temporais; (10.2) API IoT & Motor Termodinâmico; (10.3) Coleta Pareada & Feature Store; (10.4) Treinamento & Serviço Híbrido de Inferência; (10.5) Dashboard de Microclima Desktop/Mobile.
+- [ ] **Fase 11: Mensageria WhatsApp**: Integração com Evolution API / Twilio para envio matinal do resumo agroclimático e alertas instantâneos (geada, estresse hídrico e gatilhos *Event-Driven* das estações) diretamente no WhatsApp do produtor.
+- [ ] **Fase 12: Sensoriamento Remoto por Satélite**: Integração com imagens multiespectrais do satélite Sentinel-2 para cálculo de índices de vegetação (NDVI e NDRE) por talhão cruzados com dados reais de solo.
+- [ ] **Fase 13: Gestão Financeira da Safra**: Módulo de custos por talhão, defensivos aplicados e estimativa de faturamento por produtividade atingida.
 
 ---
 

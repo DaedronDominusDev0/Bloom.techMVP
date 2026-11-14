@@ -939,6 +939,13 @@
           <input type="date" id="cropDataPlantio" required
             class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm" />
         </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-300">Talhão Vinculado (Opcional):</label>
+          <select id="cropTalhaoId"
+            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-emerald-600 text-sm">
+            <option value="">Sem talhão específico (toda a propriedade)</option>
+          </select>
+        </div>
         <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
           <button type="button" onclick="fecharModal('modalAddCrop')"
             class="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-sm">
@@ -1734,6 +1741,15 @@
       document.getElementById('cropPropertyId').value = propertyId;
       const form = document.getElementById('formAddCrop');
       if (form) form.reset();
+
+      const talhaoSelect = document.getElementById('cropTalhaoId');
+      if (talhaoSelect) {
+        const prop = appState.properties.find(p => p.id === propertyId);
+        const talhoes = Array.isArray(prop?.talhoes) ? prop.talhoes : [];
+        talhaoSelect.innerHTML = '<option value="">Sem talhão específico (toda a propriedade)</option>' +
+          talhoes.map(t => `<option value="${t.id}">${t.nome} (${t.areaHectares} ha)</option>`).join('');
+      }
+
       abrirModal('modalAddCrop');
     }
 
@@ -2232,12 +2248,15 @@
           if (culturasCount > 0) {
             culturasHtml = `
               <ul class="space-y-2 mt-2">
-                ${culturas.map(c => `
+                ${culturas.map(c => {
+                  const linkedTalhao = c.talhaoId ? talhoes.find(t => t.id === c.talhaoId) : null;
+                  return `
                   <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
                     <div>
                       <span class="font-bold text-slate-800 dark:text-slate-100">🌱 ${c.tipo}</span>
                       <span class="ml-2 px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-semibold">${c.estadioAtual}</span>
                       <span class="text-slate-500 dark:text-slate-400 ml-1">(${c.produtividadeEsperada} sc/ha)</span>
+                      ${linkedTalhao ? `<span class="ml-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">&bull; ${linkedTalhao.nome}</span>` : ''}
                     </div>
                     <div class="flex items-center gap-1.5">
                       <button onclick="abrirModalPainelTecnico('${p.id}', '${c.id}')"
@@ -2254,7 +2273,8 @@
                       </button>
                     </div>
                   </li>
-                `).join('')}
+                `;
+                }).join('')}
               </ul>
             `;
           } else {
@@ -2496,17 +2516,23 @@
     async function handleCreateCrop(e) {
       e.preventDefault();
       const propertyId = document.getElementById('cropPropertyId').value;
+      const talhaoId = document.getElementById('cropTalhaoId')?.value || undefined;
 
       const payload = {
         tipo: document.getElementById('cropTipo').value.trim().toUpperCase(),
         estadioAtual: document.getElementById('cropEstadio').value.trim().toUpperCase(),
         produtividadeEsperada: parseFloat(document.getElementById('cropProdutividade').value),
-        dataPlantio: new Date(document.getElementById('cropDataPlantio').value).toISOString()
+        dataPlantio: new Date(document.getElementById('cropDataPlantio').value).toISOString(),
+        ...(talhaoId ? { talhaoId } : {})
       };
 
       try {
         const { crops } = getServices();
         const data = await crops.create(propertyId, payload);
+
+        if (talhaoId) {
+          delete appState.fieldsWaterStatus[talhaoId];
+        }
 
         showToast(`Cultura "${data.tipo}" adicionada com sucesso! 🌾`, 'success');
         fecharModal('modalAddCrop');

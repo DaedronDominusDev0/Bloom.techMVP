@@ -15,6 +15,15 @@ export class CropService {
       throw new Error('PROPRIEDADE_NAO_ENCONTRADA');
     }
 
+    if (dados.talhaoId) {
+      const talhao = await prisma.talhao.findFirst({
+        where: { id: dados.talhaoId, propriedadeId },
+      });
+      if (!talhao) {
+        throw new Error('TALHAO_NAO_ENCONTRADO');
+      }
+    }
+
     return await prisma.culturaAgricola.create({
       data: {
         ...dados,
@@ -36,6 +45,7 @@ export class CropService {
 
     return await prisma.culturaAgricola.findMany({
       where: { propriedadeId },
+      include: { talhao: true },
       orderBy: { dataPlantio: 'desc' },
     });
   }
@@ -59,7 +69,16 @@ export class CropService {
 
   // 4. Atualizar estádio fenológico, produtividade ou plantio
   async update(id: string, usuarioId: string, dados: UpdateCropInput) {
-    await this.findById(id, usuarioId);
+    const crop = await this.findById(id, usuarioId);
+
+    if (dados.talhaoId) {
+      const talhao = await prisma.talhao.findFirst({
+        where: { id: dados.talhaoId, propriedadeId: crop.propriedadeId },
+      });
+      if (!talhao) {
+        throw new Error('TALHAO_NAO_ENCONTRADO');
+      }
+    }
 
     return await prisma.culturaAgricola.update({
       where: { id },

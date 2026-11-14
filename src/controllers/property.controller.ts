@@ -102,12 +102,12 @@ export class PropertyController {
     try {
       const usuarioId = (req as any).user.id as string;
       const { id } = PropertyIdParamSchema.parse(req.params);
-      const { emailDestinatario } = req.body || {};
+      const { emailDestinatario, destinatario } = req.body || {};
 
       const resultado = await dailyReportService.sendReportEmail(
         id as string,
         usuarioId,
-        emailDestinatario
+        emailDestinatario || destinatario
       );
 
       return res.status(200).json(resultado);
