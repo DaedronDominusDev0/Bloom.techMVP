@@ -243,8 +243,8 @@ Para suportar séries temporais e o pareamento entre previsão macro e medição
 - [x] Criar script de treinamento em Python (`scripts/ml/train_mos_model.py`, compatível com XGBoost/LightGBM e solver Ridge harmônico nativo em Python) exportando artefatos JSON versionados (`models/mos_model_v1.json`).
 - [x] Criar `HybridWeatherService` integrando histórico observado em campo, calibração MOS e *nowcasting* barométrico (0–6h) ao `OperationalWindowService`, `WaterBalanceService`, `CropService` e `DailyReportService` (além da rota `GET /v1/telemetry/property/:propertyId/forecast`) com *fallback* seguro para o Open-Meteo.
 
-#### Etapa 10.5 — Indicador Enxuto de Estação Única (Desktop & Mobile)
-- [ ] Exibir badge/indicador opcional de microclima real no painel da propriedade quando houver uma estação ativa vinculada (umidade do solo, VPD, $\Delta T$ medido e bateria), sem telas complexas de gerenciamento de frota.
+#### Etapa 10.5 — Indicador Enxuto de Estação Única (Desktop & Mobile) ✅
+- [x] Exibir badge/indicador opcional de microclima real no painel da propriedade quando houver uma estação ativa vinculada (umidade do solo, VPD, $\Delta T$ medido e bateria), sem telas complexas de gerenciamento de frota (`public/index.html`, `public/js/ui/mobile-shell.js` e `public/css/mobile-shell.css`).
 
 ---
 

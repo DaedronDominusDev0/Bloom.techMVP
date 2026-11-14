@@ -382,9 +382,7 @@ O armazenamento de água no solo ($ARM_i$) no dia $i$ é calculado recursivament
 - [x] **Fase 7**: Painel técnico com stepper fenológico visual, previsão de colheita por GDA e gráfico temporal hídrico Chart.js (22 dias).
 - [x] **Fase 8**: Boletim Diário Consolidado com disparo executivo por e-mail e layout de impressão otimizado em preto de alto contraste.
 - [x] **Fase 9**: Interface **Mobile-First** completa em campo (cadastro/edição de propriedades, talhões e culturas vinculadas a talhões via `talhaoId`, aba Operações 24h/7d e aba Alertas + Relatório Diário).
-
-### Próximas Fases 🚀
-- [ ] **Fase 10: Mini-Estações Meteorológicas IoT & Modelo Próprio de Previsão por IA**:
+- [x] **Fase 10: Mini-Estações Meteorológicas IoT & Modelo Próprio de Previsão por IA**:
   - **Sensores e Grandezas**: Coleta em campo de temperatura do ar, umidade relativa, pressão atmosférica, velocidade média e rajada de vento, direção do vento, volume/intensidade de chuva, radiação solar, temperatura e umidade do solo; cálculo automático de $\Delta T$, VPD (Déficit de Pressão de Vapor), Ponto de Orvalho, Sensação Térmica e GDA real.
   - **Periodicidade de Coleta**: Amostragem contínua no hardware a cada 2–10 segundos, agregação e envio padrão a cada **15 minutos** (96 leituras/dia), acrescida de disparos imediatos **Event-Driven** para início de chuva ($\ge 0{,}2\text{ mm}$), rajada de vento $> 35\text{ km/h}$ ou queda barométrica brusca ($\Delta P > 1{,}5\text{ hPa}/10\text{ min}$).
   - **Modelo de Dados (`prisma/schema.prisma`)**: Novas tabelas `estacoes_meteorologicas`, `leituras_meteorologicas` (séries temporais preparadas para TimescaleDB/particionamento) e `snapshots_previsao_macro` (pareamento *ground truth vs. forecast*).
@@ -396,7 +394,9 @@ O armazenamento de água no solo ($ARM_i$) no dia $i$ é calculado recursivament
     - [x] **10.2**: API de Ingestão IoT (`/v1/stations`, `POST /v1/telemetry/ingest` com `x-station-key`) & Motor Termodinâmico ($\Delta T$ de Stull, VPD, Ponto de Orvalho, Sensação Térmica e Detecção de Eventos Críticos).
     - [x] **10.3**: Coleta Pareada & Feature Store (`ForecastSnapshotService` horário em `SnapshotPrevisaoMacro`, `FeatureStoreService` com lags $t-1\text{h}, t-3\text{h}, t-6\text{h}$, vetores $u,v$, métricas MAE/RMSE/Bias e fusão transparente na propriedade).
     - [x] **10.4**: Treinamento & Serviço Híbrido de Inferência (*Nowcasting* + *MOS*): `HybridWeatherService` integrando histórico diário observado em campo, calibração MOS bayesiana/harmônica e *nowcasting* barométrico ao `OperationalWindowService`, `WaterBalanceService`, `CropService` e `DailyReportService`, além do pipeline Python `scripts/ml/train_mos_model.py` com artefatos JSON versionados (`models/mos_model_v1.json`) e fallback seguro para Open-Meteo.
-    - [ ] **10.5**: Indicador Enxuto de Estação Única no Painel da Propriedade (exibição opcional de microclima em tempo real e bateria/sinal no card existente, sem telas de gestão de frota).
+    - [x] **10.5**: Indicador Enxuto de Estação Única no Painel da Propriedade (exibição opcional de microclima em tempo real — $\Delta T$ medido, VPD, umidade/temperatura do solo e bateria — nos cards Desktop e Mobile quando houver estação ativa).
+
+### Próximas Fases 🚀
 - [ ] **Fase 11: Mensageria WhatsApp**: Integração com Evolution API / Twilio para envio matinal do resumo agroclimático e alertas instantâneos (geada, estresse hídrico e gatilhos *Event-Driven* das estações) diretamente no WhatsApp do produtor.
 - [ ] **Fase 12: Sensoriamento Remoto por Satélite**: Integração com imagens multiespectrais do satélite Sentinel-2 para cálculo de índices de vegetação (NDVI e NDRE) por talhão cruzados com dados reais de solo.
 - [ ] **Fase 13: Gestão Financeira da Safra**: Módulo de custos por talhão, defensivos aplicados e estimativa de faturamento por produtividade atingida.

@@ -171,6 +171,60 @@ function renderDateContext() {
   }).format(new Date()).replace('.', '').toUpperCase();
 }
 
+function renderMicroclimateStrip(data) {
+  const micro = data?.microclimaEstacao;
+  const calib = data?.calibracaoHibrida;
+
+  if (data?.fonteCondicaoAtual === 'ESTACAO_LOCAL' && micro) {
+    const collectedAt = formatUpdatedAt(micro.coletadoEm);
+    const pills = [];
+
+    if (micro.vpdKpa !== null && micro.vpdKpa !== undefined && !Number.isNaN(Number(micro.vpdKpa))) {
+      pills.push(`<span class="mobile-station-pill"><strong>VPD</strong> ${Number(micro.vpdKpa).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kPa</span>`);
+    }
+    if (micro.umidadeSoloVwc !== null && micro.umidadeSoloVwc !== undefined && !Number.isNaN(Number(micro.umidadeSoloVwc))) {
+      pills.push(`<span class="mobile-station-pill"><strong>Solo</strong> ${formatNumber(micro.umidadeSoloVwc, '%')}</span>`);
+    }
+    if (micro.temperaturaSolo !== null && micro.temperaturaSolo !== undefined && !Number.isNaN(Number(micro.temperaturaSolo))) {
+      pills.push(`<span class="mobile-station-pill"><strong>T. Solo</strong> ${formatNumber(micro.temperaturaSolo, '°C')}</span>`);
+    }
+    if (micro.bateriaVolts !== null && micro.bateriaVolts !== undefined && !Number.isNaN(Number(micro.bateriaVolts))) {
+      const isLow = Number(micro.bateriaVolts) < 3.4;
+      pills.push(`<span class="mobile-station-pill${isLow ? ' is-warn' : ''}">🔋 ${Number(micro.bateriaVolts).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} V</span>`);
+    }
+
+    const modeTag = calib?.modo === 'HIBRIDO_MOS_NOWCAST'
+      ? '<span class="mobile-station-mode">MOS + Nowcast</span>'
+      : calib?.modo === 'NOWCAST_APENAS'
+        ? '<span class="mobile-station-mode">Nowcast</span>'
+        : '';
+
+    return `
+      <div class="mobile-station-strip">
+        <div class="mobile-station-header">
+          <span>📡 Estação local · ${escapeHtml(micro.nome)}${collectedAt ? ` (${escapeHtml(collectedAt)})` : ''}</span>
+          ${modeTag}
+        </div>
+        ${pills.length ? `<div class="mobile-station-pills">${pills.join('')}</div>` : ''}
+      </div>
+    `;
+  }
+
+  if (calib?.modo && calib.modo !== 'OPEN_METEO_PURO') {
+    const stationPrefix = calib.nomeEstacao ? `${escapeHtml(calib.nomeEstacao)} · ` : '';
+    return `
+      <div class="mobile-station-strip is-calibrated">
+        <div class="mobile-station-header">
+          <span>📡 ${stationPrefix}Previsão calibrada localmente</span>
+          <span class="mobile-station-mode">${escapeHtml(calib.modo.replace(/_/g, ' '))}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  return '';
+}
+
 function renderSprayCard() {
   const container = document.getElementById('mobileSprayContent');
   if (!container) return;
@@ -237,6 +291,7 @@ function renderSprayCard() {
           <strong class="mobile-metric-value">${formatNumber(current.relativeHumidity, '%')}</strong>
         </div>
       </div>
+      ${renderMicroclimateStrip(data)}
       <div class="mobile-detail-box">
         <span class="mobile-detail-label">Janela favorável</span>
         <strong class="mobile-detail-value">${escapeHtml(favorableWindow)}</strong>
@@ -807,6 +862,7 @@ function renderOperationsSummary() {
             <div class="mobile-metric"><span class="mobile-metric-label">Temp</span><strong class="mobile-metric-value">${formatNumber(current.temperature, '°C')}</strong></div>
             <div class="mobile-metric"><span class="mobile-metric-label">Chuva</span><strong class="mobile-metric-value">${formatNumber(current.precipitation, ' mm')}</strong></div>
           </div>
+          ${renderMicroclimateStrip(data)}
           <div class="mobile-detail-box">
             <span class="mobile-detail-label">Próxima janela favorável</span>
             <strong class="mobile-detail-value">${escapeHtml(favorableWindow)}</strong>

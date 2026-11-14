@@ -2359,6 +2359,9 @@
                       </span>
                     </div>
 
+                    <!-- Indicador Enxuto da Estação Única (visível apenas quando há estação ativa ou calibração) -->
+                    <div id="opStationBadge_${p.id}" class="hidden"></div>
+
                     <!-- Timeline 24h formato semáforo -->
                     <div>
                       <div id="opTimeline_${p.id}" class="grid grid-cols-12 gap-1 mb-1.5">
@@ -3501,10 +3504,85 @@
     // =============================================================================
     // Janelas Operacionais nos Cards (Pulverização 24h & Tráfego de Máquinas)
     // =============================================================================
+    function escapeHtmlDesktop(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderizarIndicadorEstacaoCard(propertyId, data) {
+      const container = document.getElementById(`opStationBadge_${propertyId}`);
+      if (!container) return;
+
+      const micro = data?.microclimaEstacao;
+      const calib = data?.calibracaoHibrida;
+
+      if (data?.fonteCondicaoAtual === 'ESTACAO_LOCAL' && micro) {
+        const pills = [];
+        if (micro.deltaT !== null && micro.deltaT !== undefined) {
+          pills.push(`<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 text-slate-700 dark:text-slate-200"><strong>ΔT medido:</strong> ${Number(micro.deltaT).toFixed(1)}°C</span>`);
+        }
+        if (micro.vpdKpa !== null && micro.vpdKpa !== undefined) {
+          pills.push(`<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 text-slate-700 dark:text-slate-200"><strong>VPD:</strong> ${Number(micro.vpdKpa).toFixed(2)} kPa</span>`);
+        }
+        if (micro.umidadeSoloVwc !== null && micro.umidadeSoloVwc !== undefined) {
+          pills.push(`<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 text-slate-700 dark:text-slate-200"><strong>Solo:</strong> ${Number(micro.umidadeSoloVwc).toFixed(1)}%</span>`);
+        }
+        if (micro.temperaturaSolo !== null && micro.temperaturaSolo !== undefined) {
+          pills.push(`<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 text-slate-700 dark:text-slate-200"><strong>T. Solo:</strong> ${Number(micro.temperaturaSolo).toFixed(1)}°C</span>`);
+        }
+        if (micro.bateriaVolts !== null && micro.bateriaVolts !== undefined) {
+          const lowBat = Number(micro.bateriaVolts) < 3.4;
+          const batClass = lowBat
+            ? 'border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
+            : 'border-emerald-200 dark:border-emerald-800/80 text-slate-700 dark:text-slate-200';
+          pills.push(`<span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border ${batClass}">🔋 ${Number(micro.bateriaVolts).toFixed(2)}V</span>`);
+        }
+
+        const horaColeta = micro.coletadoEm
+          ? new Date(micro.coletadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          : '';
+        const modoTag = calib?.modo === 'HIBRIDO_MOS_NOWCAST'
+          ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-bold shrink-0">MOS + Nowcast</span>'
+          : calib?.modo === 'NOWCAST_APENAS'
+            ? '<span class="px-1.5 py-0.5 rounded-full bg-teal-600 text-white text-[9px] font-bold shrink-0">Nowcast</span>'
+            : '';
+
+        container.className = 'p-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 space-y-1.5 text-[10px]';
+        container.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emerald-900 dark:text-emerald-300 truncate">
+              📡 Estação em Campo: ${escapeHtmlDesktop(micro.nome)}${horaColeta ? ` (${escapeHtmlDesktop(horaColeta)})` : ''}
+            </span>
+            ${modoTag}
+          </div>
+          ${pills.length ? `<div class="flex flex-wrap gap-1.5">${pills.join('')}</div>` : ''}
+        `;
+        return;
+      }
+
+      if (calib && calib.modo && calib.modo !== 'OPEN_METEO_PURO') {
+        const stationLabel = calib.nomeEstacao ? `${escapeHtmlDesktop(calib.nomeEstacao)} · ` : '';
+        container.className = 'px-2.5 py-1.5 rounded-xl bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 flex items-center justify-between gap-2 text-[10px] text-sky-900 dark:text-sky-200';
+        container.innerHTML = `
+          <span class="font-semibold truncate">📡 ${stationLabel}Previsão calibrada (${escapeHtmlDesktop(calib.modo.replace(/_/g, ' '))})</span>
+        `;
+        return;
+      }
+
+      container.className = 'hidden';
+      container.innerHTML = '';
+    }
+
     async function carregarJanelasOperacionaisCard(propertyId) {
       try {
         const { agroclimate } = getServices();
         const data = await agroclimate.getOperationalWindows(propertyId);
+
+        renderizarIndicadorEstacaoCard(propertyId, data);
 
         // 1. Janela de Aplicação (Próximas 24h em formato semáforo)
         const timelineEl = document.getElementById(`opTimeline_${propertyId}`);
