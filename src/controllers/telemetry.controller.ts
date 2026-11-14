@@ -1,8 +1,16 @@
 import { Request, Response } from 'express';
 import { TelemetryService } from '../services/telemetry.service.js';
-import { IngestTelemetrySchema, QueryTelemetrySchema } from '../schemas/telemetry.schema.js';
+import { ForecastSnapshotService } from '../services/forecast-snapshot.service.js';
+import { FeatureStoreService } from '../services/feature-store.service.js';
+import {
+  IngestTelemetrySchema,
+  QueryTelemetrySchema,
+  QueryDatasetSchema,
+} from '../schemas/telemetry.schema.js';
 
 const telemetryService = new TelemetryService();
+const forecastSnapshotService = new ForecastSnapshotService();
+const featureStoreService = new FeatureStoreService();
 
 export class TelemetryController {
   // POST /v1/telemetry/ingest (Autenticado via cabeçalho x-station-key ou Bearer)
@@ -57,6 +65,42 @@ export class TelemetryController {
         return res.status(400).json({ erro: 'Parâmetros de consulta inválidos', detalhes: error.errors });
       }
       return res.status(500).json({ erro: 'Erro interno ao buscar série temporal de telemetria' });
+    }
+  }
+
+  // POST /v1/telemetry/snapshots/sync (Sincroniza snapshots futuros do Open-Meteo para estações do usuário)
+  async syncSnapshots(req: Request, res: Response) {
+    try {
+      const usuarioId = (req as any).user.id as string;
+      const resultado = await forecastSnapshotService.syncAllActiveStations(usuarioId);
+      return res.status(200).json(resultado);
+    } catch (error: any) {
+      return res.status(500).json({
+        erro: 'Erro interno ao sincronizar snapshots de previsão macro',
+        detalhe: error.message,
+      });
+    }
+  }
+
+  // GET /v1/telemetry/station/:stationId/dataset (Dataset pareado + Feature Store + MAE/RMSE/Bias)
+  async getStationDataset(req: Request, res: Response) {
+    try {
+      const usuarioId = (req as any).user.id as string;
+      const stationId = req.params.stationId as string;
+      const { horas } = QueryDatasetSchema.parse(req.query);
+
+      const dataset = await featureStoreService.getStationDataset(stationId, usuarioId, horas);
+      return res.status(200).json(dataset);
+    } catch (error: any) {
+      if (error.message === 'ESTACAO_NAO_ENCONTRADA') {
+        return res.status(404).json({
+          erro: 'Estação meteorológica não encontrada ou não pertence às suas propriedades',
+        });
+      }
+      if (error.errors) {
+        return res.status(400).json({ erro: 'Parâmetros de consulta inválidos', detalhes: error.errors });
+      }
+      return res.status(500).json({ erro: 'Erro interno ao gerar dataset pareado da estação' });
     }
   }
 }

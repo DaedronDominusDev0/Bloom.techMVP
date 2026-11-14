@@ -1,8 +1,20 @@
 import { WeatherService, HourlyWeatherRecord, DailyWeatherRecord } from './weather.service.js';
+import { ThermodynamicsService } from './thermodynamics.service.js';
 import { prisma } from '../config/prisma.js';
 
 export type SprayStatus = 'ADEQUADO' | 'ATENCAO' | 'INADEQUADO';
 export type TrafficStatus = 'LIBERADO' | 'MODERADO' | 'BLOQUEADO';
+
+export interface MicroclimaEstacaoSnapshot {
+    estacaoId: string;
+    nome: string;
+    coletadoEm: string;
+    deltaT: number;
+    vpdKpa: number | null;
+    umidadeSoloVwc: number | null;
+    temperaturaSolo: number | null;
+    bateriaVolts: number | null;
+}
 
 export interface HourlySprayRecommendation {
     time: string;
@@ -36,6 +48,8 @@ export interface OperationalWindowsReport {
         longitude: number;
     };
     atualizadoEm: string;
+    fonteCondicaoAtual?: 'ESTACAO_LOCAL' | 'OPEN_METEO';
+    microclimaEstacao?: MicroclimaEstacaoSnapshot | null;
     condicaoAtual: HourlySprayRecommendation | null;
     proximaJanelaFavoravel: SprayWindow | null;
     janelasPulverizacaoProximas24h: HourlySprayRecommendation[];
@@ -44,9 +58,11 @@ export interface OperationalWindowsReport {
 
 export class OperationalWindowService {
     private weatherService: WeatherService;
+    private thermodynamicsService: ThermodynamicsService;
 
     constructor() {
         this.weatherService = new WeatherService();
+        this.thermodynamicsService = new ThermodynamicsService();
     }
 
     private calculateDeltaT(temp: number, dewPoint: number): number {
@@ -98,8 +114,14 @@ export class OperationalWindowService {
         };
     }
 
-    private evaluateHourlySpray(record: HourlyWeatherRecord): HourlySprayRecommendation {
-        const deltaT = this.calculateDeltaT(record.temperature2m, record.dewPoint2m);
+    private evaluateHourlySpray(
+        record: HourlyWeatherRecord,
+        overrideDeltaT?: number | null
+    ): HourlySprayRecommendation {
+        const deltaT =
+            overrideDeltaT !== undefined && overrideDeltaT !== null
+                ? parseFloat(overrideDeltaT.toFixed(1))
+                : this.calculateDeltaT(record.temperature2m, record.dewPoint2m);
         const wind = record.windSpeed10m;
         const temp = record.temperature2m;
         const humidity = record.relativeHumidity2m;
@@ -196,7 +218,26 @@ export class OperationalWindowService {
             throw new Error('PROPRIEDADE_NAO_ENCONTRADA');
         }
 
-        const weather = await this.weatherService.getForecast(propriedade.latitude, propriedade.longitude);
+        const cutoff60Min = new Date(Date.now() - 60 * 60 * 1000);
+
+        const [weather, estacaoAtiva] = await Promise.all([
+            this.weatherService.getForecast(propriedade.latitude, propriedade.longitude),
+            prisma.estacaoMeteorologica.findFirst({
+                where: {
+                    propriedadeId: propriedade.id,
+                    ativo: true,
+                },
+                orderBy: { ultimoContato: 'desc' },
+                include: {
+                    leituras: {
+                        where: { coletadoEm: { gte: cutoff60Min } },
+                        orderBy: { coletadoEm: 'desc' },
+                        take: 1,
+                    },
+                },
+            }),
+        ]);
+
         const currentHourKey = this.getCurrentHourKey(weather.timezone);
 
         // Tipagem explícita adicionada para h, d e idx
@@ -205,7 +246,49 @@ export class OperationalWindowService {
             .slice(0, 24)
             .map((h: HourlyWeatherRecord) => this.evaluateHourlySpray(h));
 
-        const condicaoAtual = next24Hours[0] ?? null;
+        let condicaoAtual = next24Hours[0] ?? null;
+        let fonteCondicaoAtual: 'ESTACAO_LOCAL' | 'OPEN_METEO' = 'OPEN_METEO';
+        let microclimaEstacao: MicroclimaEstacaoSnapshot | null = null;
+
+        // Fusão transparente com estação local única da propriedade (se houver leitura recente nos últimos 60 min)
+        if (estacaoAtiva && estacaoAtiva.leituras.length > 0) {
+            const leitura = estacaoAtiva.leituras[0];
+            const dewPoint =
+                leitura.pontoOrvalho ??
+                this.thermodynamicsService.calculateDewPoint(
+                    leitura.temperaturaAr,
+                    leitura.umidadeRelativa
+                );
+            const localDeltaT =
+                leitura.deltaT ??
+                this.thermodynamicsService.calculateDeltaT(
+                    leitura.temperaturaAr,
+                    leitura.umidadeRelativa
+                );
+
+            const localRecord: HourlyWeatherRecord = {
+                time: leitura.coletadoEm.toISOString(),
+                temperature2m: leitura.temperaturaAr,
+                relativeHumidity2m: leitura.umidadeRelativa,
+                dewPoint2m: dewPoint,
+                windSpeed10m: leitura.velocidadeVento,
+                precipitation: leitura.precipitacaoMm,
+            };
+
+            condicaoAtual = this.evaluateHourlySpray(localRecord, localDeltaT);
+            fonteCondicaoAtual = 'ESTACAO_LOCAL';
+            microclimaEstacao = {
+                estacaoId: estacaoAtiva.id,
+                nome: estacaoAtiva.nome,
+                coletadoEm: leitura.coletadoEm.toISOString(),
+                deltaT: condicaoAtual.deltaT,
+                vpdKpa: leitura.deficitPressaoVaporVpd ?? null,
+                umidadeSoloVwc: leitura.umidadeSoloVwc ?? null,
+                temperaturaSolo: leitura.temperaturaSolo ?? null,
+                bateriaVolts: estacaoAtiva.bateriaVolts ?? null,
+            };
+        }
+
         const proximaJanelaFavoravel = this.findNextFavorableWindow(next24Hours);
 
         const next7DaysTraffic = weather.daily.map((d: DailyWeatherRecord, idx: number) =>
@@ -220,6 +303,8 @@ export class OperationalWindowService {
                 longitude: propriedade.longitude,
             },
             atualizadoEm: new Date().toISOString(),
+            fonteCondicaoAtual,
+            microclimaEstacao,
             condicaoAtual,
             proximaJanelaFavoravel,
             janelasPulverizacaoProximas24h: next24Hours,

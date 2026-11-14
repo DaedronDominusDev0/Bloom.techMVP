@@ -234,17 +234,17 @@ Para suportar séries temporais e o pareamento entre previsão macro e medição
 - [x] Implementar o `ThermodynamicsService` para validar pacotes e calcular automaticamente $\Delta T$ (Stull 2011), VPD, Ponto de Orvalho e Sensação Térmica a cada leitura recebida.
 - [x] Tratar pacotes `EVENTO_CRITICO` (chuva $\ge 0{,}2\text{ mm}$, rajada $> 35\text{ km/h}$, queda barométrica) com diagnóstico agroclimático instantâneo.
 
-#### Etapa 10.3 — Coleta Pareada (*Ground Truth vs. Forecast*) & *Feature Store*
-- [ ] Configurar job horário via `node-cron` salvando snapshots da previsão Open-Meteo na tabela `snapshots_previsao_macro` para cada estação ativa.
-- [ ] Construir pipeline de agregação de leituras de 15 min para base horária e geração automática de *features* (lags $t-1\text{h}, t-3\text{h}, t-6\text{h}$, $dP/dt$, vetores de vento $u,v$ e radiação normalizada).
+#### Etapa 10.3 — Coleta Pareada (*Ground Truth vs. Forecast*) & *Feature Store* ✅
+- [x] Configurar job horário via `node-cron` (`ForecastSnapshotService`) salvando snapshots futuros do Open-Meteo (incluindo radiação solar) na tabela `snapshots_previsao_macro` para cada estação ativa.
+- [x] Construir pipeline (`FeatureStoreService`) de agregação de leituras de 15 min para base horária, geração automática de *features* (lags $t-1\text{h}, t-3\text{h}, t-6\text{h}$, $dP/dt$, vetores de vento $u,v$, acumulados de chuva e gradiente solo-ar) e métricas de erro (MAE, RMSE, Bias).
+- [x] Integrar modelo de **estação única transparente** para pequenos produtores (0 ou 1 estação por propriedade) diretamente em `OperationalWindowService` com fallback automático para o Open-Meteo.
 
 #### Etapa 10.4 — Treinamento & Serviço de Inferência (*Nowcasting* + *MOS*)
 - [ ] Implementar scripts de treinamento em Python (XGBoost / LightGBM) exportando artefatos versionados (ou microsserviço de inferência REST/ONNX) após acumular histórico inicial de campo.
 - [ ] Criar `HybridWeatherService` integrando previsões calibradas localmente ao `WaterBalanceService`, `PhenologyService` e `OperationalWindowService` com fallback seguro para o Open-Meteo.
 
-#### Etapa 10.5 — Dashboard de Microclima (Desktop & Mobile)
-- [ ] Exibir telemetria em tempo real da estação no detalhe do talhão (umidade/temperatura do solo, radiação solar, VPD e $\Delta T$ medido).
-- [ ] Adicionar painel de saúde do hardware (última transmissão, tensão/bateria, sinal) e métricas comparativas de acurácia entre previsão macro vs. modelo próprio (MAE / RMSE).
+#### Etapa 10.5 — Indicador Enxuto de Estação Única (Desktop & Mobile)
+- [ ] Exibir badge/indicador opcional de microclima real no painel da propriedade quando houver uma estação ativa vinculada (umidade do solo, VPD, $\Delta T$ medido e bateria), sem telas complexas de gerenciamento de frota.
 
 ---
 

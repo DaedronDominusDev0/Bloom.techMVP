@@ -31,5 +31,10 @@ export const QueryTelemetrySchema = z.object({
   fim: z.coerce.date().optional(),
 });
 
+export const QueryDatasetSchema = z.object({
+  horas: z.coerce.number().int().min(1).max(1440).default(168), // padrão: últimos 7 dias (168h)
+});
+
 export type IngestTelemetryInput = z.infer<typeof IngestTelemetrySchema>;
 export type QueryTelemetryInput = z.infer<typeof QueryTelemetrySchema>;
+export type QueryDatasetInput = z.infer<typeof QueryDatasetSchema>;

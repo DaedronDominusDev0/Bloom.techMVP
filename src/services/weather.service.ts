@@ -5,6 +5,7 @@ export interface HourlyWeatherRecord {
     dewPoint2m: number;
     windSpeed10m: number;
     precipitation: number;
+    shortwaveRadiation?: number | null;
 }
 
 export interface DailyWeatherRecord {
@@ -34,7 +35,7 @@ export class WeatherService {
         const params = new URLSearchParams({
             latitude: latitude.toString(),
             longitude: longitude.toString(),
-            hourly: 'temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,precipitation',
+            hourly: 'temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,precipitation,shortwave_radiation',
             daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,et0_fao_evapotranspiration',
             timezone: 'America/Sao_Paulo',
             forecast_days: '7',
@@ -76,6 +77,7 @@ export class WeatherService {
                 dewPoint2m: raw.hourly.dew_point_2m[i],
                 windSpeed10m: raw.hourly.wind_speed_10m[i],
                 precipitation: raw.hourly.precipitation[i],
+                shortwaveRadiation: raw.hourly.shortwave_radiation ? raw.hourly.shortwave_radiation[i] : null,
             });
         }
 
