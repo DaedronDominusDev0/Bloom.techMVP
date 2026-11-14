@@ -390,7 +390,12 @@ O armazenamento de água no solo ($ARM_i$) no dia $i$ é calculado recursivament
   - **Modelo de Dados (`prisma/schema.prisma`)**: Novas tabelas `estacoes_meteorologicas`, `leituras_meteorologicas` (séries temporais preparadas para TimescaleDB/particionamento) e `snapshots_previsao_macro` (pareamento *ground truth vs. forecast*).
   - **Endpoints Planejados**: `/v1/stations` (provisionamento e status de hardware) e `POST /v1/telemetry/ingest` (ingestão autenticada por chave da estação).
   - **Pipeline de ML Hiperlocal**: Modelos **Nowcasting (0–6h)** baseados nos lags da estação ($dP/dt$, vetores $u,v$ de vento, gradiente térmico) e modelos **AI Downscaling / MOS (1–14 dias)** com XGBoost/LightGBM para correção de viés local sobre previsões globais (Open-Meteo/ECMWF/GFS).
-  - **Etapas de Entrega**: (10.1) Schema & Séries Temporais; (10.2) API IoT & Motor Termodinâmico; (10.3) Coleta Pareada & Feature Store; (10.4) Treinamento & Serviço Híbrido de Inferência; (10.5) Dashboard de Microclima Desktop/Mobile.
+  - **Etapas de Entrega**:
+    - [x] **10.1**: Schema Prisma (`EstacaoMeteorologica`, `LeituraMeteorologica`, `SnapshotPrevisaoMacro`) com índices de série temporal.
+    - [x] **10.2**: API de Ingestão IoT (`/v1/stations`, `POST /v1/telemetry/ingest` com `x-station-key`) & Motor Termodinâmico ($\Delta T$ de Stull, VPD, Ponto de Orvalho, Sensação Térmica e Detecção de Eventos Críticos).
+    - [ ] **10.3**: Coleta Pareada & Feature Store (`SnapshotPrevisaoMacro` e agregação de lags $t-1\text{h}, t-3\text{h}, t-6\text{h}$).
+    - [ ] **10.4**: Treinamento & Serviço Híbrido de Inferência (*Nowcasting* + *MOS*).
+    - [ ] **10.5**: Dashboard de Microclima Desktop/Mobile (telemetria em tempo real no talhão).
 - [ ] **Fase 11: Mensageria WhatsApp**: Integração com Evolution API / Twilio para envio matinal do resumo agroclimático e alertas instantâneos (geada, estresse hídrico e gatilhos *Event-Driven* das estações) diretamente no WhatsApp do produtor.
 - [ ] **Fase 12: Sensoriamento Remoto por Satélite**: Integração com imagens multiespectrais do satélite Sentinel-2 para cálculo de índices de vegetação (NDVI e NDRE) por talhão cruzados com dados reais de solo.
 - [ ] **Fase 13: Gestão Financeira da Safra**: Módulo de custos por talhão, defensivos aplicados e estimativa de faturamento por produtividade atingida.

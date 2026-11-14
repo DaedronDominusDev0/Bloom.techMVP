@@ -225,14 +225,14 @@ Para suportar séries temporais e o pareamento entre previsão macro e medição
 
 ### Fase 10 — Plano de Implementação: Mini-Estações IoT & IA Meteorológica Própria 🚀
 
-#### Etapa 10.1 — Banco de Dados & Séries Temporais
-- [ ] Adicionar os models `EstacaoMeteorologica`, `LeituraMeteorologica` e `SnapshotPrevisaoMacro` em `prisma/schema.prisma`.
-- [ ] Aplicar índices compostos `(estacaoId, coletadoEm)` e habilitar **TimescaleDB** (Hypertable) ou particionamento mensal no PostgreSQL.
+#### Etapa 10.1 — Banco de Dados & Séries Temporais ✅
+- [x] Adicionar os models `EstacaoMeteorologica`, `LeituraMeteorologica` e `SnapshotPrevisaoMacro` em `prisma/schema.prisma`.
+- [x] Aplicar índices compostos `(estacaoId, coletadoEm)` e preparar estrutura para séries temporais e particionamento no PostgreSQL.
 
-#### Etapa 10.2 — API de Ingestão IoT & Motor Termodinâmico
-- [ ] Criar rotas e controladores de provisionamento (`/v1/stations`) e ingestão (`POST /v1/telemetry/ingest`) autenticada por chave da estação (`x-station-key`).
-- [ ] Implementar o `ThermodynamicsService` para validar pacotes e calcular automaticamente $\Delta T$, VPD, Ponto de Orvalho e Sensação Térmica a cada leitura recebida.
-- [ ] Tratar pacotes `EVENTO_CRITICO` (chuva, rajada $> 35\text{ km/h}$, queda barométrica) disparando alertas imediatos na plataforma.
+#### Etapa 10.2 — API de Ingestão IoT & Motor Termodinâmico ✅
+- [x] Criar rotas e controladores de provisionamento (`/v1/stations`) e ingestão (`POST /v1/telemetry/ingest`) autenticada por chave da estação (`x-station-key`).
+- [x] Implementar o `ThermodynamicsService` para validar pacotes e calcular automaticamente $\Delta T$ (Stull 2011), VPD, Ponto de Orvalho e Sensação Térmica a cada leitura recebida.
+- [x] Tratar pacotes `EVENTO_CRITICO` (chuva $\ge 0{,}2\text{ mm}$, rajada $> 35\text{ km/h}$, queda barométrica) com diagnóstico agroclimático instantâneo.
 
 #### Etapa 10.3 — Coleta Pareada (*Ground Truth vs. Forecast*) & *Feature Store*
 - [ ] Configurar job horário via `node-cron` salvando snapshots da previsão Open-Meteo na tabela `snapshots_previsao_macro` para cada estação ativa.
