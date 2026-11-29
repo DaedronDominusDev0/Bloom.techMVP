@@ -1,0 +1,421 @@
+.mobile-field-detail {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-fields-property-name {
+    margin: 0.35rem 0 0;
+    color: #173f2a;
+    font-size: 0.96rem;
+    font-weight: 800;
+  }
+
+  .dark .mobile-fields-property-name {
+    color: #d1fae5;
+  }
+
+  .mobile-field-search {
+    display: flex;
+    min-height: 3rem;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid #cfddd4;
+    border-radius: 1rem;
+    padding: 0 0.9rem;
+    background: #fff;
+    color: #607268;
+  }
+
+  .mobile-field-search:focus-within {
+    border-color: #059669;
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+  }
+
+  .mobile-field-search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: #14231b;
+    font: inherit;
+    outline: none;
+  }
+
+  .dark .mobile-field-search {
+    border-color: #294436;
+    background: #0d1d15;
+    color: #9eb0a5;
+  }
+
+  .dark .mobile-field-search input {
+    color: #ecfdf5;
+  }
+
+  .mobile-field-filters {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mobile-field-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-filter-chip {
+    min-height: 2.75rem;
+    flex: 0 0 auto;
+    border: 1px solid #cddbd2;
+    border-radius: 999px;
+    padding: 0 0.9rem;
+    background: #fff;
+    color: #43564a;
+    font-size: 0.78rem;
+    font-weight: 800;
+  }
+
+  .mobile-filter-chip.active {
+    border-color: #059669;
+    background: #047857;
+    color: #fff;
+  }
+
+  .dark .mobile-filter-chip {
+    border-color: #315141;
+    background: #0d1d15;
+    color: #b7c8be;
+  }
+
+  .dark .mobile-filter-chip.active {
+    border-color: #34d399;
+    background: #065f46;
+    color: #ecfdf5;
+  }
+
+  .mobile-field-card {
+    border-left-color: #059669;
+    padding: 1rem;
+  }
+
+  .mobile-field-card.is-attention {
+    border-left-color: #d97706;
+  }
+
+  .mobile-field-card.is-critical {
+    border-left-color: #dc2626;
+  }
+
+  .mobile-field-card-header,
+  .mobile-field-card-footer,
+  .mobile-water-heading,
+  .mobile-detail-heading,
+  .mobile-detail-row,
+  .mobile-period-grid,
+  .mobile-field-empty-icon {
+    display: flex;
+    align-items: center;
+  }
+
+  .mobile-field-card-header,
+  .mobile-field-card-footer,
+  .mobile-water-heading,
+  .mobile-detail-heading,
+  .mobile-detail-row {
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .mobile-field-card-title {
+    min-width: 0;
+  }
+
+  .mobile-field-card-title .mobile-field-name {
+    font-size: 1rem;
+  }
+
+  .mobile-field-area {
+    flex: 0 0 auto;
+    color: #607268;
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
+
+  .mobile-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.8rem;
+    border-radius: 999px;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 850;
+  }
+
+  .mobile-status-badge--normal { background: #d1fae5; color: #065f46; }
+  .mobile-status-badge--attention { background: #fef3c7; color: #854d0e; }
+  .mobile-status-badge--critical { background: #fee2e2; color: #991b1b; }
+  .mobile-status-badge--unknown { background: #e2e8f0; color: #475569; }
+
+  .dark .mobile-status-badge--normal { background: #063d2a; color: #a7f3d0; }
+  .dark .mobile-status-badge--attention { background: #4a3105; color: #fde68a; }
+  .dark .mobile-status-badge--critical { background: #4c1116; color: #fecaca; }
+  .dark .mobile-status-badge--unknown { background: #24342c; color: #cbd5e1; }
+
+  .mobile-water-block {
+    margin-top: 0.85rem;
+  }
+
+  .mobile-water-heading {
+    color: #405548;
+    font-size: 0.76rem;
+  }
+
+  .mobile-water-heading strong {
+    color: #123322;
+    font-size: 1rem;
+  }
+
+  .dark .mobile-water-heading,
+  .dark .mobile-field-area {
+    color: #9eb0a5;
+  }
+
+  .dark .mobile-water-heading strong {
+    color: #ecfdf5;
+  }
+
+  .mobile-water-bar {
+    height: 0.6rem;
+    margin-top: 0.45rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e5ece7;
+  }
+
+  .dark .mobile-water-bar {
+    background: #24372d;
+  }
+
+  .mobile-water-bar-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: #10b981;
+    transition: width 220ms ease;
+  }
+
+  .mobile-water-bar-fill.is-attention { background: #f59e0b; }
+  .mobile-water-bar-fill.is-critical { background: #ef4444; }
+
+  .mobile-field-card-footer {
+    margin-top: 0.75rem;
+    border-top: 1px solid #e5ece7;
+    padding-top: 0.75rem;
+  }
+
+  .dark .mobile-field-card-footer {
+    border-color: #294436;
+  }
+
+  .mobile-field-card-facts {
+    min-width: 0;
+    color: #566b5e;
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .mobile-field-open,
+  .mobile-field-back,
+  .mobile-inline-action {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    border: 0;
+    border-radius: 0.8rem;
+    padding: 0 0.65rem;
+    background: transparent;
+    color: #047857;
+    font-size: 0.76rem;
+    font-weight: 850;
+  }
+
+  .mobile-field-back {
+    margin: -0.35rem 0 0.75rem -0.45rem;
+  }
+
+  .dark .mobile-field-open,
+  .dark .mobile-field-back,
+  .dark .mobile-inline-action {
+    color: #6ee7b7;
+  }
+
+  .mobile-field-detail:not([hidden]) {
+    display: block;
+  }
+
+  .mobile-detail-hero {
+    margin-bottom: 0.9rem;
+  }
+
+  .mobile-detail-hero .mobile-view-title {
+    margin-bottom: 0.25rem;
+  }
+
+  .mobile-detail-status {
+    margin-top: 0.9rem;
+  }
+
+  .mobile-section-card {
+    margin-top: 0.8rem;
+    border: 1px solid #d9e4dc;
+    border-radius: 1.15rem;
+    padding: 1rem;
+    background: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 8px 24px rgba(15, 55, 35, 0.05);
+  }
+
+  .dark .mobile-section-card {
+    border-color: #294436;
+    background: #0d1d15;
+  }
+
+  .mobile-detail-heading {
+    margin-bottom: 0.8rem;
+    color: #455c4f;
+    font-size: 0.7rem;
+    font-weight: 850;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .dark .mobile-detail-heading {
+    color: #9fb4a8;
+  }
+
+  .mobile-water-total {
+    color: #123322;
+    font-size: 2rem;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+  }
+
+  .dark .mobile-water-total {
+    color: #ecfdf5;
+  }
+
+  .mobile-water-caption {
+    color: #607268;
+    font-size: 0.76rem;
+  }
+
+  .mobile-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.9rem;
+  }
+
+  .mobile-detail-metric {
+    border-radius: 0.9rem;
+    padding: 0.75rem;
+    background: #f3f7f4;
+  }
+
+  .dark .mobile-detail-metric {
+    background: #10261b;
+  }
+
+  .mobile-detail-metric span,
+  .mobile-detail-row span {
+    color: #607268;
+    font-size: 0.7rem;
+  }
+
+  .mobile-detail-metric strong {
+    display: block;
+    margin-top: 0.2rem;
+    color: #153524;
+    font-size: 0.96rem;
+  }
+
+  .dark .mobile-detail-metric strong,
+  .dark .mobile-detail-row strong {
+    color: #ecfdf5;
+  }
+
+  .mobile-detail-row {
+    min-height: 2.35rem;
+    border-bottom: 1px solid #edf2ee;
+  }
+
+  .mobile-detail-row:last-child {
+    border-bottom: 0;
+  }
+
+  .dark .mobile-detail-row {
+    border-color: #20382c;
+  }
+
+  .mobile-detail-row strong {
+    color: #173f2a;
+    font-size: 0.78rem;
+    text-align: right;
+  }
+
+  .mobile-period-grid {
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .mobile-period-grid > div {
+    flex: 1;
+  }
+
+  .mobile-chart-wrap {
+    position: relative;
+    height: 12rem;
+    margin-top: 0.7rem;
+  }
+
+  .mobile-chart-legend {
+    margin: 0;
+    color: #607268;
+    font-size: 0.68rem;
+  }
+
+  .mobile-field-empty-icon {
+    width: 3rem;
+    height: 3rem;
+    justify-content: center;
+    margin: 0 auto 0.7rem;
+    border-radius: 1rem;
+    background: #d1fae5;
+    color: #047857;
+    font-size: 1.25rem;
+  }
+
+  .mobile-field-skeleton {
+    min-height: 10rem;
+    background: linear-gradient(90deg, #eef3ef 25%, #f8faf8 50%, #eef3ef 75%);
+    background-size: 200% 100%;
+    animation: mobile-field-skeleton 1.2s infinite;
+  }
+
+  .dark .mobile-field-skeleton {
+    background: linear-gradient(90deg, #10261b 25%, #173326 50%, #10261b 75%);
+    background-size: 200% 100%;
+  }
+
+  @keyframes mobile-field-skeleton {
+    to { background-position: -200% 0; }
+  }
+}
+
+@media (min-width: 768px) {
+  .mobile-field-detail {
+    display: none !important;
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "version": "v1.0.0",
+  "trainedAt": "2026-11-14T20:37:14.580718Z",
+  "estacaoId": null,
+  "amostrasTreinamento": 168,
+  "origemDataset": "SYNTHETIC_DEMO",
+  "engine": "ridge_harmonico_puro",
+  "temperatura": {
+    "intercept": 1.4875,
+    "hourSinWeight": 0.6426,
+    "hourCosWeight": -0.5089
+  },
+  "umidade": {
+    "intercept": -4.8039,
+    "hourSinWeight": -2.2781,
+    "hourCosWeight": 1.6672
+  },
+  "vento": {
+    "intercept": -1.314,
+    "hourSinWeight": 0.0213,
+    "hourCosWeight": 0.3937
+  },
+  "precipitacao": {
+    "fatorEscalaUmido": 1.224
+  },
+  "metricas": {
+    "temperatura": {
+      "antes": {
+        "mae": 1.595,
+        "rmse": 1.746,
+        "bias": 1.594
+      },
+      "depois": {
+        "mae": 0.274,
+        "rmse": 0.343,
+        "bias": 0.106
+      }
+    },
+    "umidade": {
+      "antes": {
+        "mae": 5.156,
+        "rmse": 5.739,
+        "bias": -5.147
+      },
+      "depois": {
+        "mae": 1.051,
+        "rmse": 1.343,
+        "bias": -0.343
+      }
+    },
+    "vento": {
+      "antes": {
+        "mae": 1.417,
+        "rmse": 1.549,
+        "bias": -1.408
+      },
+      "depois": {
+        "mae": 0.48,
+        "rmse": 0.578,
+        "bias": -0.094
+      }
+    }
+  }
+}
